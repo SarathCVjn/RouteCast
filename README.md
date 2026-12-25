@@ -289,6 +289,12 @@ npm install
 npx ng serve --port 4300
 ```
 
+The committed Mapbox token only works on the live site. For local work, create your own token restricted to `http://localhost:4300`, then run this once in the browser console on that page and reload:
+
+```js
+localStorage.setItem('mapboxToken', 'pk.your-token')
+```
+
 Open **http://localhost:4300** — allow location access when prompted.
 
 <div align="right">

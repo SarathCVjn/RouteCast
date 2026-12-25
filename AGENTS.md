@@ -21,7 +21,7 @@ Frontend-only prototype: Angular 21 (standalone, signals) + Taiga UI 5 + Mapbox 
 
 ## Gotchas
 
-- `src/environments/environment.ts` has the only env config (no prod variant). The committed Mapbox token is public by design and restricted in Mapbox to `https://sarathcvjn.github.io`, `localhost:4200` and `localhost:4300`; search and directions fail with 403 from any other origin, including other dev ports. Never commit secret (`sk.`) tokens or unused keys.
+- `src/environments/environment.ts` has the only env config (no prod variant). The committed Mapbox token is public by design and restricted in Mapbox to `https://sarathcvjn.github.io`. For local work, save a separate localhost-restricted token in the browser (`localStorage.setItem('mapboxToken', …)`, read by `utils/mapbox-token.ts`); never commit it. Search and directions fail with 403 from origins a token does not allow, including other dev ports. Never commit secret (`sk.`) tokens or unused keys.
 - tsconfig is strict (`noPropertyAccessFromIndexSignature`, `noImplicitOverride`, `strictTemplates`). Use bracket access for index-signature types and `override` on class member overrides.
 - Taiga UI is set up with `provideTaiga` (dark mode) in `app.config.ts`; `angular.json` adds its theme CSS and copies its icons to `assets/taiga-ui/icons`. Style with `--tui-*` variables.
 - CI (`.github/workflows/deploy-pages.yml`, Node 20, `npm ci`): deploys to GitHub Pages on push to `main`; uploads `dist/routecast/browser`. Production budget: initial bundle maxError 3MB — keep bundle size in mind.
