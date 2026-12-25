@@ -139,7 +139,7 @@ Labels are persistent HTML markers that stay visible at all zoom levels — no h
 
 ### `5` Departure Time Picker
 
-Change the departure **date and time** and the entire weather overlay recalculates. Planning a morning vs. evening drive? See how the rain shifts across your route.
+Change the departure **date and time** then search again to recalculate the weather overlay. Dates are limited to the next 7 days. Planning a morning vs. evening drive? See how the rain shifts across your route.
 
 <div align="right">
 
@@ -193,6 +193,7 @@ On load, the map requests your browser's geolocation and **flies to your positio
 | 🟠 | `#FF9800` | 45–65% | Rain likely |
 | 🔴 | `#F44336` | 65–80% | Heavy rain expected |
 | 🔵 | `#1565C0` | 80%+ | Downpour |
+| ⚪ | `#9E9E9E` | — | No forecast available |
 
 <div align="right">
 

@@ -6,8 +6,8 @@ export interface GeocodeSuggestion {
 
 export interface WeatherSegment {
   coordinates: [number, number];
-  rainProbability: number;
-  temperature: number; // °C at this waypoint's ETA
+  rainProbability: number | null; // null when no forecast is available
+  temperature: number | null; // °C at this waypoint's ETA
   color: string;
 }
 
@@ -31,5 +31,5 @@ export interface RawRoute {
 /** Route with weather loaded — ready to render */
 export interface RouteOption extends RawRoute {
   weatherSegments: WeatherSegment[];
-  avgRainProbability: number;
+  avgRainProbability: number | null;
 }

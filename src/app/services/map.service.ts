@@ -35,6 +35,7 @@ export class MapService {
     this.map.on('load', () => {
       this.mapReady.set(true);
       this.setupHoverInteraction();
+      this.setupRouteClickInteraction();
       this.centerOnUserLocation();
     });
   }
@@ -109,17 +110,6 @@ export class MapService {
         source: 'routes-other',
         paint: { 'line-color': '#888', 'line-width': 5, 'line-opacity': 0.45 },
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-      });
-
-      this.map.on('click', 'routes-other-line', (e) => {
-        const idx = e.features?.[0]?.properties?.['routeIndex'];
-        if (idx != null) this.routeClicked$.next(Number(idx));
-      });
-      this.map.on('mouseenter', 'routes-other-line', () => {
-        this.map!.getCanvas().style.cursor = 'pointer';
-      });
-      this.map.on('mouseleave', 'routes-other-line', () => {
-        this.map!.getCanvas().style.cursor = '';
       });
     }
 
@@ -241,8 +231,8 @@ export class MapService {
       const timeStr = arrivalTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
       const nearest = this.findNearestSegment(coord, route.weatherSegments);
-      const rain = Math.round(nearest.rainProbability);
-      const temp = Math.round(nearest.temperature);
+      const rain = this.formatRain(nearest.rainProbability);
+      const temp = this.formatTemperature(nearest.temperature);
       const color = nearest.color;
 
       const el = document.createElement('div');
@@ -258,8 +248,8 @@ export class MapService {
             backdrop-filter:blur(8px);
             box-shadow:0 2px 10px rgba(0,0,0,0.55);
           ">
-            <span style="font-size:12px;font-weight:700;color:${color};font-family:-apple-system,sans-serif;">${rain}%</span>
-            <span style="font-size:10px;font-weight:600;color:rgba(255,255,255,0.75);font-family:-apple-system,sans-serif;margin-top:1px;">${temp}°C</span>
+            <span style="font-size:12px;font-weight:700;color:${color};font-family:-apple-system,sans-serif;">${rain}</span>
+            <span style="font-size:10px;font-weight:600;color:rgba(255,255,255,0.75);font-family:-apple-system,sans-serif;margin-top:1px;">${temp}</span>
             <span style="font-size:9px;color:rgba(255,255,255,0.5);font-family:-apple-system,sans-serif;margin-top:-1px;">${timeStr}</span>
           </div>
           <div style="width:1px;height:6px;background:rgba(255,255,255,0.2);"></div>
@@ -294,6 +284,21 @@ export class MapService {
     return lastStep?.geometry.coordinates[lastStep.geometry.coordinates.length - 1] ?? null;
   }
 
+  // Registered once: layer listeners outlive the layer, so adding them per render would stack them
+  private setupRouteClickInteraction(): void {
+    if (!this.map) return;
+    this.map.on('click', 'routes-other-line', (e) => {
+      const idx = e.features?.[0]?.properties?.['routeIndex'];
+      if (idx != null) this.routeClicked$.next(Number(idx));
+    });
+    this.map.on('mouseenter', 'routes-other-line', () => {
+      this.map!.getCanvas().style.cursor = 'pointer';
+    });
+    this.map.on('mouseleave', 'routes-other-line', () => {
+      this.map!.getCanvas().style.cursor = '';
+    });
+  }
+
   private setupHoverInteraction(): void {
     if (!this.map) return;
     this.hoverPopup = new mapboxgl.Popup({
@@ -307,8 +312,8 @@ export class MapService {
       this.map!.getCanvas().style.cursor = 'pointer';
       const feature = e.features?.[0];
       if (!feature?.properties) return;
-      const rain = Math.round(feature.properties['rainProbability'] ?? 0);
-      const temp = Math.round(feature.properties['temperature'] ?? 0);
+      const rain = this.formatRain(feature.properties['rainProbability']);
+      const temp = this.formatTemperature(feature.properties['temperature']);
       const color = feature.properties['color'] ?? '#4CAF50';
       const time = feature.properties['arrivalTime'] ?? '';
       this.hoverPopup!
@@ -316,7 +321,7 @@ export class MapService {
         .setHTML(
           `<div class="weather-popup-content">
             <span class="rain-dot" style="background:${color}"></span>
-            Rain: <strong>${rain}%</strong> &middot; ${temp}°C${time ? ` &middot; ${time}` : ''}
+            Rain: <strong>${rain}</strong> &middot; ${temp}${time ? ` &middot; ${time}` : ''}
           </div>`
         )
         .addTo(this.map!);
@@ -326,6 +331,14 @@ export class MapService {
       this.map!.getCanvas().style.cursor = '';
       this.hoverPopup?.remove();
     });
+  }
+
+  private formatRain(value: number | null | undefined): string {
+    return typeof value === 'number' ? `${Math.round(value)}%` : 'No data';
+  }
+
+  private formatTemperature(value: number | null | undefined): string {
+    return typeof value === 'number' ? `${Math.round(value)}°C` : '–';
   }
 
   private findNearestSegment(coord: [number, number], segments: WeatherSegment[]): WeatherSegment {

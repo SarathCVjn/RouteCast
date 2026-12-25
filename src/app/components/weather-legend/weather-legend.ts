@@ -17,5 +17,6 @@ export class WeatherLegendComponent {
     { color: '#FF9800', label: '45–65%' },
     { color: '#F44336', label: '65–80%' },
     { color: '#1565C0', label: '80%+' },
+    { color: '#9E9E9E', label: 'No data' },
   ];
 }

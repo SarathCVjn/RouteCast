@@ -13,7 +13,7 @@ import {
 } from 'ionicons/icons';
 import { MapService } from '../../services/map.service';
 import { WeatherService } from '../../services/weather.service';
-import { GeocodeSuggestion, MapboxStep, RouteOption } from '../../models/route.model';
+import { GeocodeSuggestion, MapboxStep, RouteOption, WeatherSegment } from '../../models/route.model';
 
 @Component({
   selector: 'app-search-panel',
@@ -41,6 +41,9 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
   selectedOrigin = signal<GeocodeSuggestion | null>(null);
   selectedDestination = signal<GeocodeSuggestion | null>(null);
 
+  readonly minDate = this.dateString(new Date());
+  readonly maxDate = this.dateString(new Date(Date.now() + 6 * 24 * 60 * 60 * 1000));
+
   departureDate = signal(this.todayString());
   departureTime = signal(this.currentTimeString());
 
@@ -50,6 +53,9 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
   selectedRouteIndex = signal(0);
 
   readonly Math = Math;
+
+  /** Departure time the loaded forecasts were fetched for. */
+  private searchedDeparture = new Date();
 
   constructor() {
     addIcons({
@@ -143,9 +149,7 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
             map((weatherSegments) => ({
               ...route,
               weatherSegments,
-              avgRainProbability: weatherSegments.length
-                ? Math.round(weatherSegments.reduce((s, w) => s + w.rainProbability, 0) / weatherSegments.length)
-                : 0,
+              avgRainProbability: this.averageRain(weatherSegments),
             } as RouteOption))
           );
         });
@@ -153,6 +157,7 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
       })
     ).subscribe({
       next: (routes) => {
+        this.searchedDeparture = departureTime;
         this.routeOptions.set(routes);
         this.selectedRouteIndex.set(0);
         this.mapService.clearRoute();
@@ -169,8 +174,10 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
   }
 
   selectRoute(index: number): void {
+    // Old lines stay clickable on the map while a new search is loading
+    if (!this.routeOptions()[index]) return;
     this.selectedRouteIndex.set(index);
-    this.mapService.renderRoutes(this.routeOptions(), index, this.getDepartureDateTime());
+    this.mapService.renderRoutes(this.routeOptions(), index, this.searchedDeparture);
   }
 
   private getDepartureDateTime(): Date {
@@ -218,8 +225,21 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
     return waypoints;
   }
 
+  private averageRain(segments: WeatherSegment[]): number | null {
+    const values = segments.map((s) => s.rainProbability).filter((v) => v !== null);
+    if (values.length === 0) return null;
+    return Math.round(values.reduce((sum, v) => sum + v, 0) / values.length);
+  }
+
   private todayString(): string {
-    return new Date().toISOString().split('T')[0];
+    return this.dateString(new Date());
+  }
+
+  /** YYYY-MM-DD in local time (toISOString would give the UTC date). */
+  private dateString(date: Date): string {
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${date.getFullYear()}-${month}-${day}`;
   }
 
   private currentTimeString(): string {

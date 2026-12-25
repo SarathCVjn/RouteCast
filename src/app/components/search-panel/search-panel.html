@@ -67,6 +67,8 @@
           label="Date"
           labelPlacement="floating"
           type="date"
+          [min]="minDate"
+          [max]="maxDate"
           [value]="departureDate()"
           (ionChange)="onDateChange($event)">
         </ion-input>
@@ -128,8 +130,8 @@
                 </div>
               </div>
               <div class="route-avg-rain">
-                <span class="rain-circle" [style.background]="route.weatherSegments[Math.floor(route.weatherSegments.length/2)]?.color ?? '#4CAF50'"></span>
-                <span class="rain-pct">{{ route.avgRainProbability }}%</span>
+                <span class="rain-circle" [style.background]="route.weatherSegments[Math.floor(route.weatherSegments.length/2)]?.color ?? '#9E9E9E'"></span>
+                <span class="rain-pct">{{ route.avgRainProbability === null ? 'No data' : route.avgRainProbability + '%' }}</span>
               </div>
             </div>
 
@@ -137,7 +139,7 @@
             <div class="weather-bar">
               @for (seg of route.weatherSegments; track $index) {
                 <div class="weather-bar-seg" [style.background-color]="seg.color"
-                  [title]="seg.rainProbability + '% rain at this point'"></div>
+                  [title]="seg.rainProbability === null ? 'No forecast for this point' : seg.rainProbability + '% rain at this point'"></div>
               }
             </div>
 
