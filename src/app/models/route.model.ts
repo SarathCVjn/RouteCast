@@ -13,7 +13,7 @@ export interface GeocodeSuggestion {
 
 export interface WeatherSegment {
   line: [number, number][];
-  coordinates: [number, number]; // midpoint, where the forecast is taken
+  coordinates: [number, number]; // where the forecast is taken
   startSec: number; // driving time from departure to the start of this slice
   rainProbability: number | null; // null when no forecast is available
   temperature: number | null; // °C at the time you pass
@@ -32,6 +32,8 @@ export interface MapboxStep {
     type: 'LineString';
     coordinates: [number, number][];
   };
+  /** Points along the step; `tunnel` in `classes` means the road from there on is in one. */
+  intersections?: { location: [number, number]; classes?: string[] }[];
 }
 
 /** Raw route from Mapbox — no weather data yet */
