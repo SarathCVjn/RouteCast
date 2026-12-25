@@ -7,7 +7,7 @@ import { NO_DATA_COLOR } from '../models/rain-scale';
 import { SearchBoxSuggestion, addsToName, isTownFor, toSuggestions } from '../utils/place-search';
 import { amountText } from '../utils/precipitation';
 import { ROAD_LABELS } from '../utils/road-condition';
-import { environment } from '../../environments/environment';
+import { mapboxToken } from '../utils/mapbox-token';
 import { GeocodeSuggestion, RawRoute, RouteOption } from '../models/route.model';
 
 const SEARCH_URL = 'https://api.mapbox.com/search/searchbox/v1';
@@ -15,6 +15,7 @@ const SEARCH_URL = 'https://api.mapbox.com/search/searchbox/v1';
 @Injectable({ providedIn: 'root' })
 export class MapService {
   private http = inject(HttpClient);
+  private readonly token = mapboxToken();
   private map: mapboxgl.Map | null = null;
   private positions = new Map<string, [number, number]>();
   private originMarker: mapboxgl.Marker | null = null;
@@ -26,7 +27,7 @@ export class MapService {
   readonly routeClicked$ = new Subject<number>();
 
   initMap(containerId: string): void {
-    (mapboxgl as any).accessToken = environment.mapboxToken;
+    (mapboxgl as any).accessToken = this.token;
 
     this.map = new mapboxgl.Map({
       container: containerId,
@@ -74,7 +75,7 @@ export class MapService {
           params: {
             q: query,
             session_token: session,
-            access_token: environment.mapboxToken,
+            access_token: this.token,
             types,
             limit,
             ...language,
@@ -107,7 +108,7 @@ export class MapService {
 
     return this.http
       .get<any>(`${SEARCH_URL}/retrieve/${encodeURIComponent(place.id)}`, {
-        params: { session_token: place.session, access_token: environment.mapboxToken },
+        params: { session_token: place.session, access_token: this.token },
       })
       .pipe(
         map((res) => res.features[0].geometry.coordinates as [number, number]),
@@ -117,7 +118,7 @@ export class MapService {
 
   getDirections(origin: [number, number], destination: [number, number]): Observable<RawRoute[]> {
     const coords = `${origin[0]},${origin[1]};${destination[0]},${destination[1]}`;
-    const url = `https://api.mapbox.com/directions/v5/mapbox/driving/${coords}?geometries=geojson&steps=true&overview=full&alternatives=true&access_token=${environment.mapboxToken}`;
+    const url = `https://api.mapbox.com/directions/v5/mapbox/driving/${coords}?geometries=geojson&steps=true&overview=full&alternatives=true&access_token=${this.token}`;
 
     return this.http.get<any>(url).pipe(
       map((res) =>

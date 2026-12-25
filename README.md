@@ -218,7 +218,6 @@ Tomorrow.io doesn't support browser CORS. Since this is a **frontend-only protot
 - CORS-enabled for browser requests
 - Provides hourly `precipitation_probability`
 
-A Tomorrow.io key is stored in the environment file for future backend integration.
 
 </details>
 
@@ -290,6 +289,12 @@ npm install
 npx ng serve --port 4300
 ```
 
+The committed Mapbox token only works on the live site. For local work, create your own token restricted to `http://localhost:4300`, then run this once in the browser console on that page and reload:
+
+```js
+localStorage.setItem('mapboxToken', 'pk.your-token')
+```
+
 Open **http://localhost:4300** — allow location access when prompted.
 
 <div align="right">
@@ -325,7 +330,7 @@ routecast/src/app/
 │   └── weather.service.ts          Open-Meteo: rain probability per waypoint at ETA
 │
 └── environments/
-    └── environment.ts              Mapbox token + Tomorrow.io key (dev only)
+    └── environment.ts              Mapbox public token (URL-restricted)
 ```
 
 <div align="right">
