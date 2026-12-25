@@ -5,9 +5,18 @@ import { map, catchError } from 'rxjs/operators';
 import { rainColor } from '../models/rain-scale';
 import { WeatherSegment } from '../models/route.model';
 import { RouteSlice } from '../utils/route-timeline';
+import { DepartureOption } from '../utils/departure-outlook';
 
 /** Days of hourly data requested. One more than the date picker offers, as a time zone margin. */
 const FORECAST_DAYS = 8;
+/** How far past the searched departure to compare. */
+const OUTLOOK_HOURS = 12;
+const HOUR_MS = 60 * 60 * 1000;
+
+export interface RouteWeather {
+  segments: WeatherSegment[];
+  outlook: DepartureOption[];
+}
 
 /** The parts of an Open-Meteo location result that are read here. */
 interface OpenMeteoLocation {
@@ -30,26 +39,10 @@ const NO_FORECAST: Forecast = { rain: null, temp: null };
 export class WeatherService {
   private http = inject(HttpClient);
 
-  getWeatherAlongRoute(slices: RouteSlice[], departure: Date): Observable<WeatherSegment[]> {
-    if (slices.length === 0) return of([]);
-
-    return this.getForecasts(slices, departure).pipe(
-      map((results) =>
-        slices.map((slice, i) => ({
-          line: slice.line,
-          coordinates: slice.midpoint,
-          startSec: slice.startSec,
-          rainProbability: results[i].rain,
-          temperature: results[i].temp,
-          failed: results[i].failed ?? false,
-          color: rainColor(results[i].rain),
-        })),
-      ),
-    );
-  }
-
   /** One request for the whole route: Open-Meteo takes comma-separated coordinates. */
-  private getForecasts(slices: RouteSlice[], departure: Date): Observable<Forecast[]> {
+  getWeatherAlongRoute(slices: RouteSlice[], departure: Date): Observable<RouteWeather> {
+    if (slices.length === 0) return of({ segments: [], outlook: [] });
+
     const lats = slices.map((s) => s.midpoint[1].toFixed(4)).join(',');
     const lons = slices.map((s) => s.midpoint[0].toFixed(4)).join(',');
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&hourly=precipitation_probability,temperature_2m&timeformat=unixtime&forecast_days=${FORECAST_DAYS}`;
@@ -58,12 +51,40 @@ export class WeatherService {
     return this.http.get<OpenMeteoLocation | OpenMeteoLocation[]>(url).pipe(
       map((response) => {
         const locations = Array.isArray(response) ? response : [response];
-        return slices.map((slice, i) =>
-          this.forecastAt(locations[i], departure.getTime() + slice.midSec * 1000),
-        );
+        const forecastsFor = (start: number) =>
+          slices.map((slice, i) => this.forecastAt(locations[i], start + slice.midSec * 1000));
+
+        return {
+          segments: this.toSegments(slices, forecastsFor(departure.getTime())),
+          // The hourly data is already here, so later departures cost no extra requests
+          outlook: Array.from({ length: OUTLOOK_HOURS + 1 }, (_, hour) => {
+            const start = departure.getTime() + hour * HOUR_MS;
+            return { departure: new Date(start), peak: this.peakRain(forecastsFor(start)) };
+          }),
+        };
       }),
-      catchError(() => of(slices.map(() => ({ ...NO_FORECAST, failed: true })))),
+      catchError(() => {
+        const failed = slices.map(() => ({ ...NO_FORECAST, failed: true }));
+        return of({ segments: this.toSegments(slices, failed), outlook: [] });
+      }),
     );
+  }
+
+  private toSegments(slices: RouteSlice[], results: Forecast[]): WeatherSegment[] {
+    return slices.map((slice, i) => ({
+      line: slice.line,
+      coordinates: slice.midpoint,
+      startSec: slice.startSec,
+      rainProbability: results[i].rain,
+      temperature: results[i].temp,
+      failed: results[i].failed ?? false,
+      color: rainColor(results[i].rain),
+    }));
+  }
+
+  private peakRain(results: Forecast[]): number | null {
+    if (results.some((r) => r.rain === null)) return null;
+    return Math.max(...results.map((r) => r.rain!));
   }
 
   private forecastAt({ hourly }: OpenMeteoLocation, targetMs: number): Forecast {

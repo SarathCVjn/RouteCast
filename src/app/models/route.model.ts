@@ -1,3 +1,5 @@
+import type { DepartureOption } from '../utils/departure-outlook';
+
 export interface GeocodeSuggestion {
   id: string;
   place_name: string;
@@ -37,4 +39,6 @@ export interface RouteOption extends RawRoute {
   peakRain: number | null;
   /** When you pass the wettest point. */
   peakTime: Date | null;
+  /** The same route leaving on the hour steps after the searched time. */
+  outlook: DepartureOption[];
 }

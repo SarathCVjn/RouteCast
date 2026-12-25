@@ -122,6 +122,8 @@ Labels mark the start, the finish and the points where the rain band changes, wi
 
 Leave now, in 1 or 3 hours, or pick a date and time within the next 7 days.
 
+**Best time to leave** compares the selected route across the following 12 hours and suggests a clearly drier departure. Tap an hour to search for it.
+
 <div align="right">
 
 [![Back to Top][back-to-top]](#routecast)

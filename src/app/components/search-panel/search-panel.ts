@@ -13,6 +13,7 @@ import { WeatherService } from '../../services/weather.service';
 import { GeocodeSuggestion, RawRoute, RouteOption, WeatherSegment } from '../../models/route.model';
 import { rainBand } from '../../models/rain-scale';
 import { sliceRoute } from '../../utils/route-timeline';
+import { DepartureOutlookComponent } from '../departure-outlook/departure-outlook';
 import { WeatherLegendComponent } from '../weather-legend/weather-legend';
 
 /** The combo box holds the typed text until a suggestion is picked. */
@@ -33,7 +34,7 @@ const NARROW_QUERY = '(max-width: 700px)';
   imports: [
     FormsModule, TuiBadge, TuiButton, TuiButtonLoading, TuiCalendar, TuiComboBox,
     TuiDataListWrapper, TuiIcon, TuiInputDate, TuiInputTime, TuiNotification, TuiTextfield,
-    WeatherLegendComponent,
+    WeatherLegendComponent, DepartureOutlookComponent,
   ],
   templateUrl: './search-panel.html',
   styleUrl: './search-panel.scss',
@@ -222,6 +223,22 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
     this.mapService.renderRoutes(this.routeOptions(), index, searched.departure);
   }
 
+  leaveAt(departure: Date): void {
+    if (departure.getTime() > this.endOfForecast()) {
+      this.error.set('That time is past the 7-day limit.');
+      return;
+    }
+    this.departureDate.set(TuiDay.fromLocalNativeDate(departure));
+    this.departureTime.set(new TuiTime(departure.getHours(), departure.getMinutes()));
+    this.departureChoice.set('custom');
+    this.searchRoute();
+  }
+
+  private endOfForecast(): number {
+    const { year, month, day } = this.maxDate;
+    return new Date(year, month, day, 23, 59).getTime();
+  }
+
   toggleCollapsed(): void {
     this.collapsed.set(!this.collapsed());
     this.fitMapAfterRender();
@@ -235,11 +252,12 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
 
   private withWeather(route: RawRoute, departure: Date) {
     return this.weatherService.getWeatherAlongRoute(sliceRoute(route.steps), departure).pipe(
-      map((segments): RouteOption => {
+      map(({ segments, outlook }): RouteOption => {
         const peak = this.wettest(segments);
         return {
           ...route,
           weatherSegments: segments,
+          outlook,
           peakRain: peak?.rainProbability ?? null,
           peakTime: peak ? new Date(departure.getTime() + peak.startSec * 1000) : null,
         };
