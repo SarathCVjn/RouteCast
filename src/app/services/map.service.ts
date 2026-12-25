@@ -27,10 +27,12 @@ export class MapService {
       center: [0, 20],
       zoom: 2,
       attributionControl: false,
+      // The panel covers the bottom of the screen on phones; the logo must stay visible
+      logoPosition: window.matchMedia('(max-width: 700px)').matches ? 'top-left' : 'bottom-left',
     });
 
-    this.map.addControl(new mapboxgl.NavigationControl(), 'bottom-right');
-    this.map.addControl(new mapboxgl.AttributionControl({ compact: true }), 'bottom-left');
+    this.map.addControl(new mapboxgl.NavigationControl(), 'top-right');
+    this.map.addControl(new mapboxgl.AttributionControl({ compact: true }), 'top-right');
 
     this.map.on('load', () => {
       this.mapReady.set(true);
@@ -183,8 +185,12 @@ export class MapService {
       (b, coord) => b.extend(coord),
       new mapboxgl.LngLatBounds(allCoords[0], allCoords[0])
     );
+    // Keep the route clear of the panel: left side on desktop, bottom sheet on phones
+    const narrow = window.matchMedia('(max-width: 700px)').matches;
     this.map.fitBounds(bounds, {
-      padding: { top: 60, bottom: 60, left: 420, right: 60 },
+      padding: narrow
+        ? { top: 40, bottom: Math.round(window.innerHeight * 0.65) + 20, left: 30, right: 50 }
+        : { top: 60, bottom: 60, left: 440, right: 60 },
       maxZoom: 14,
     });
   }

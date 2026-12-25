@@ -1,44 +1,30 @@
-.legend-card {
-  margin: 0;
-  border-radius: 12px;
-  background: rgba(15, 15, 25, 0.92);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
-
-  ion-card-content {
-    padding: 12px 14px;
-  }
+:host {
+  display: block;
+  font: var(--tui-typography-body-xs);
+  color: var(--tui-text-secondary);
 }
 
-.legend-title {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  color: rgba(255, 255, 255, 0.5);
-  margin: 0 0 8px 0;
+.title {
+  margin: 0 0 0.375rem;
 }
 
-.legend-items {
+.items {
   display: flex;
-  flex-direction: column;
-  gap: 5px;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.legend-row {
+li {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.375rem;
 }
 
-.color-bar {
-  width: 28px;
-  height: 5px;
-  border-radius: 3px;
-  flex-shrink: 0;
-}
-
-.legend-label {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.8);
+.swatch {
+  width: 1rem;
+  height: 0.3125rem;
+  border-radius: 1rem;
 }

@@ -1,35 +1,19 @@
-@use '@angular/material' as mat;
-
-// Ionic core styles
-@import '@ionic/angular/css/core.css';
-@import '@ionic/angular/css/normalize.css';
-@import '@ionic/angular/css/structure.css';
-@import '@ionic/angular/css/typography.css';
-
 // Mapbox GL CSS
 @import 'mapbox-gl/dist/mapbox-gl.css';
 
-html {
+html,
+body {
   height: 100%;
-  @include mat.theme(
-    (
-      color: (
-        primary: mat.$azure-palette,
-        tertiary: mat.$blue-palette,
-      ),
-      typography: Roboto,
-      density: 0,
-    )
-  );
+  margin: 0;
 }
 
 body {
   color-scheme: dark;
-  background-color: #0a0a14;
-  color: #ffffff;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  margin: 0;
-  height: 100%;
+  background: var(--tui-background-base);
+  color: var(--tui-text-primary);
+  font-family: system-ui, sans-serif;
+  --tui-font-text: system-ui, sans-serif;
+  --tui-font-heading: system-ui, sans-serif;
 }
 
 * {

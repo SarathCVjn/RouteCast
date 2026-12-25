@@ -1,11 +1,7 @@
 import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { IonCard, IonCardContent } from '@ionic/angular/standalone';
 
 @Component({
   selector: 'app-weather-legend',
-  standalone: true,
-  imports: [CommonModule, IonCard, IonCardContent],
   templateUrl: './weather-legend.html',
   styleUrl: './weather-legend.scss',
 })

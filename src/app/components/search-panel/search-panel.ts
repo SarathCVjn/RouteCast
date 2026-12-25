@@ -1,27 +1,25 @@
 import { Component, OnInit, OnDestroy, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { debounceTime, distinctUntilChanged, switchMap, of, map, Subject, forkJoin, Subscription } from 'rxjs';
+import { FormsModule } from '@angular/forms';
+import { catchError, debounceTime, distinctUntilChanged, switchMap, of, map, Subject, forkJoin, Subscription } from 'rxjs';
+import { TuiDay, TuiTime } from '@taiga-ui/cdk/date-time';
+import { TuiButton, TuiCalendar, TuiIcon, TuiNotification, TuiTextfield } from '@taiga-ui/core';
 import {
-  IonCard, IonCardHeader, IonCardTitle, IonCardContent,
-  IonItem, IonLabel, IonInput, IonButton, IonIcon, IonSpinner, IonList,
-} from '@ionic/angular/standalone';
-import { addIcons } from 'ionicons';
-import {
-  navigateCircleOutline, locateOutline, flagOutline,
-  calendarOutline, timeOutline, searchOutline,
-  locationOutline, warningOutline, mapOutline, checkmarkCircle,
-} from 'ionicons/icons';
+  TuiBadge, TuiButtonLoading, TuiComboBox, TuiDataListWrapper, TuiInputDate, TuiInputTime,
+} from '@taiga-ui/kit';
 import { MapService } from '../../services/map.service';
 import { WeatherService } from '../../services/weather.service';
 import { GeocodeSuggestion, MapboxStep, RouteOption, WeatherSegment } from '../../models/route.model';
+import { WeatherLegendComponent } from '../weather-legend/weather-legend';
+
+/** The combo box holds the typed text until a suggestion is picked. */
+type Place = GeocodeSuggestion | string | null;
 
 @Component({
   selector: 'app-search-panel',
-  standalone: true,
   imports: [
-    CommonModule,
-    IonCard, IonCardHeader, IonCardTitle, IonCardContent,
-    IonItem, IonLabel, IonInput, IonButton, IonIcon, IonSpinner, IonList,
+    FormsModule, TuiBadge, TuiButton, TuiButtonLoading, TuiCalendar, TuiComboBox,
+    TuiDataListWrapper, TuiIcon, TuiInputDate, TuiInputTime, TuiNotification, TuiTextfield,
+    WeatherLegendComponent,
   ],
   templateUrl: './search-panel.html',
   styleUrl: './search-panel.scss',
@@ -34,53 +32,33 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
   private originInput$ = new Subject<string>();
   private destinationInput$ = new Subject<string>();
 
-  originQuery = signal('');
-  destinationQuery = signal('');
+  origin = signal<Place>(null);
+  destination = signal<Place>(null);
   originSuggestions = signal<GeocodeSuggestion[]>([]);
   destinationSuggestions = signal<GeocodeSuggestion[]>([]);
-  selectedOrigin = signal<GeocodeSuggestion | null>(null);
-  selectedDestination = signal<GeocodeSuggestion | null>(null);
 
-  readonly minDate = this.dateString(new Date());
-  readonly maxDate = this.dateString(new Date(Date.now() + 6 * 24 * 60 * 60 * 1000));
+  readonly minDate = TuiDay.currentLocal();
+  readonly maxDate = TuiDay.currentLocal().append({ day: 6 });
 
-  departureDate = signal(this.todayString());
-  departureTime = signal(this.currentTimeString());
+  departureDate = signal<TuiDay | null>(TuiDay.currentLocal());
+  departureTime = signal<TuiTime | null>(TuiTime.currentLocal());
 
   isLoading = signal(false);
   error = signal<string | null>(null);
   routeOptions = signal<RouteOption[]>([]);
   selectedRouteIndex = signal(0);
-
-  readonly Math = Math;
+  /** Only has a visible effect on narrow screens. */
+  collapsed = signal(false);
 
   /** Departure time the loaded forecasts were fetched for. */
   private searchedDeparture = new Date();
 
-  constructor() {
-    addIcons({
-      navigateCircleOutline, locateOutline, flagOutline,
-      calendarOutline, timeOutline, searchOutline,
-      locationOutline, warningOutline, mapOutline, checkmarkCircle,
-    });
-  }
+  readonly placeName = (place: GeocodeSuggestion | string): string =>
+    typeof place === 'string' ? place : place.place_name;
 
   ngOnInit(): void {
-    this.subs.add(
-      this.originInput$.pipe(
-        debounceTime(350),
-        distinctUntilChanged(),
-        switchMap((q) => q.length > 2 ? this.mapService.geocode(q) : of([]))
-      ).subscribe((s) => this.originSuggestions.set(s))
-    );
-
-    this.subs.add(
-      this.destinationInput$.pipe(
-        debounceTime(350),
-        distinctUntilChanged(),
-        switchMap((q) => q.length > 2 ? this.mapService.geocode(q) : of([]))
-      ).subscribe((s) => this.destinationSuggestions.set(s))
-    );
+    this.subs.add(this.suggestionsFor(this.originInput$, this.originSuggestions));
+    this.subs.add(this.suggestionsFor(this.destinationInput$, this.destinationSuggestions));
 
     // When user clicks a route line on the map, sync with the panel
     this.subs.add(
@@ -93,52 +71,43 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
   }
 
   onOriginInput(event: Event): void {
-    const value = (event as CustomEvent).detail.value ?? '';
-    this.originQuery.set(value);
-    this.selectedOrigin.set(null);
-    this.originInput$.next(value);
+    this.originInput$.next((event.target as HTMLInputElement).value);
   }
 
   onDestinationInput(event: Event): void {
-    const value = (event as CustomEvent).detail.value ?? '';
-    this.destinationQuery.set(value);
-    this.selectedDestination.set(null);
-    this.destinationInput$.next(value);
+    this.destinationInput$.next((event.target as HTMLInputElement).value);
   }
 
-  selectOrigin(s: GeocodeSuggestion): void {
-    this.selectedOrigin.set(s);
-    this.originQuery.set(s.place_name);
-    this.originSuggestions.set([]);
-  }
-
-  selectDestination(s: GeocodeSuggestion): void {
-    this.selectedDestination.set(s);
-    this.destinationQuery.set(s.place_name);
-    this.destinationSuggestions.set([]);
-  }
-
-  onDateChange(event: Event): void {
-    this.departureDate.set((event as CustomEvent).detail.value ?? this.todayString());
-  }
-
-  onTimeChange(event: Event): void {
-    this.departureTime.set((event as CustomEvent).detail.value ?? this.currentTimeString());
+  private suggestionsFor(
+    input$: Subject<string>,
+    target: { set(value: GeocodeSuggestion[]): void },
+  ): Subscription {
+    return input$.pipe(
+      debounceTime(350),
+      distinctUntilChanged(),
+      // catchError inside switchMap: one failed lookup must not end autocomplete
+      switchMap((q) => q.length > 2
+        ? this.mapService.geocode(q).pipe(catchError(() => of([])))
+        : of([]))
+    ).subscribe((s) => target.set(s));
   }
 
   searchRoute(): void {
-    const origin = this.selectedOrigin();
-    const destination = this.selectedDestination();
-    if (!origin || !destination) {
+    const origin = this.origin();
+    const destination = this.destination();
+    if (!origin || typeof origin === 'string' || !destination || typeof destination === 'string') {
       this.error.set('Please select origin and destination from the dropdown suggestions.');
+      return;
+    }
+    const departureTime = this.getDepartureDateTime();
+    if (!departureTime) {
+      this.error.set('Please enter a departure date and time.');
       return;
     }
 
     this.isLoading.set(true);
     this.error.set(null);
     this.routeOptions.set([]);
-
-    const departureTime = this.getDepartureDateTime();
 
     this.mapService.getDirections(origin.center, destination.center).pipe(
       switchMap((rawRoutes) => {
@@ -180,8 +149,11 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
     this.mapService.renderRoutes(this.routeOptions(), index, this.searchedDeparture);
   }
 
-  private getDepartureDateTime(): Date {
-    return new Date(`${this.departureDate()}T${this.departureTime()}:00`);
+  private getDepartureDateTime(): Date | null {
+    const day = this.departureDate();
+    const time = this.departureTime();
+    if (!day || !time) return null;
+    return new Date(day.year, day.month, day.day, time.hours, time.minutes);
   }
 
   routeLabel(route: RouteOption, allRoutes: RouteOption[]): string {
@@ -229,21 +201,5 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
     const values = segments.map((s) => s.rainProbability).filter((v) => v !== null);
     if (values.length === 0) return null;
     return Math.round(values.reduce((sum, v) => sum + v, 0) / values.length);
-  }
-
-  private todayString(): string {
-    return this.dateString(new Date());
-  }
-
-  /** YYYY-MM-DD in local time (toISOString would give the UTC date). */
-  private dateString(date: Date): string {
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${date.getFullYear()}-${month}-${day}`;
-  }
-
-  private currentTimeString(): string {
-    const now = new Date();
-    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   }
 }

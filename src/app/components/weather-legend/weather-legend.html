@@ -1,13 +1,9 @@
-<ion-card class="legend-card">
-  <ion-card-content>
-    <p class="legend-title">Rain Probability</p>
-    <div class="legend-items">
-      @for (item of items; track item.label) {
-        <div class="legend-row">
-          <div class="color-bar" [style.background-color]="item.color"></div>
-          <span class="legend-label">{{ item.label }}</span>
-        </div>
-      }
-    </div>
-  </ion-card-content>
-</ion-card>
+<p class="title">Rain probability</p>
+<ul class="items">
+  @for (item of items; track item.label) {
+    <li>
+      <span class="swatch" [style.background-color]="item.color"></span>
+      {{ item.label }}
+    </li>
+  }
+</ul>

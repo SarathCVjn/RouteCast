@@ -11,7 +11,7 @@ An intelligent navigation app that overlays real-time, time-accurate weather for
 directly onto your driving route — colour-coded by rain probability at the exact time you'd pass through.
 
 [![Angular][angular-shield]][angular-url]
-[![Ionic][ionic-shield]][ionic-url]
+[![Taiga UI][taiga-shield]][taiga-url]
 [![Mapbox][mapbox-shield]][mapbox-url]
 [![License][license-shield]][license-url]
 [![Node][node-shield]][node-url]
@@ -206,13 +206,13 @@ On load, the map requests your browser's geolocation and **flies to your positio
 | Technology | Purpose |
 |:---|:---|
 | **Angular 21** | Framework — standalone components, signals |
-| **Ionic 8** | UI components (`@ionic/angular/standalone`) |
+| **Taiga UI 5** | UI components and dark theme |
 | **Mapbox GL JS v3** | Map rendering (dark-v11 style) |
 | **Mapbox Directions v5** | Routing with alternatives |
 | **Mapbox Geocoding v5** | Address search autocomplete |
 | **Open-Meteo** | Weather forecasts (free, no key, CORS-friendly) |
 | **RxJS** | Async data flow + reactive geocoding |
-| **SCSS** | Styling with Ionic CSS variables |
+| **SCSS** | Styling with Taiga UI CSS variables |
 
 <details>
 <summary><kbd>Why Open-Meteo over Tomorrow.io?</kbd></summary>
@@ -310,14 +310,14 @@ Open **http://localhost:4300** — allow location access when prompted.
 ```
 routecast/src/app/
 ├── app.ts                          Root component — full-screen map with overlay panels
-├── app.config.ts                   Providers: Router, HttpClient, Ionic
+├── app.config.ts                   Providers: Router, HttpClient, Taiga UI
 ├── app.routes.ts                   Single-page app (no routes)
 │
 ├── components/
 │   ├── search-panel/
 │   │   ├── search-panel.ts         Search inputs, departure picker, route cards, orchestration
-│   │   ├── search-panel.html       Ionic card with geocoding autocomplete + route cards
-│   │   └── search-panel.scss       Dark glassmorphism panel styles
+│   │   ├── search-panel.html       Taiga UI combo boxes, date/time inputs, route cards
+│   │   └── search-panel.scss       Side panel (bottom sheet on phones)
 │   │
 │   └── weather-legend/
 │       ├── weather-legend.ts       Static colour legend component
@@ -400,8 +400,8 @@ MIT License · Copyright © 2025
 <!-- Shield Links -->
 [angular-shield]: https://img.shields.io/badge/Angular-21-DD0031?style=flat-square&logo=angular&logoColor=white
 [angular-url]: https://angular.dev
-[ionic-shield]: https://img.shields.io/badge/Ionic-8-3880FF?style=flat-square&logo=ionic&logoColor=white
-[ionic-url]: https://ionicframework.com
+[taiga-shield]: https://img.shields.io/badge/Taiga_UI-5-FF7043?style=flat-square
+[taiga-url]: https://taiga-ui.dev
 [mapbox-shield]: https://img.shields.io/badge/Mapbox_GL-v3-000000?style=flat-square&logo=mapbox&logoColor=white
 [mapbox-url]: https://docs.mapbox.com/mapbox-gl-js/
 [license-shield]: https://img.shields.io/badge/License-MIT-yellow?style=flat-square

@@ -1,12 +1,12 @@
 import { Component, AfterViewInit, inject } from '@angular/core';
+import { TuiRoot } from '@taiga-ui/core';
 import { MapService } from './services/map.service';
 import { SearchPanelComponent } from './components/search-panel/search-panel';
-import { WeatherLegendComponent } from './components/weather-legend/weather-legend';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [SearchPanelComponent, WeatherLegendComponent],
+  imports: [TuiRoot, SearchPanelComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })

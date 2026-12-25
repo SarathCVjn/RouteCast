@@ -1,152 +1,106 @@
-<ion-card class="search-card">
-  <!-- Header -->
-  <ion-card-header>
-    <div class="panel-header">
-      <ion-icon name="navigate-circle-outline" class="app-icon"></ion-icon>
-      <ion-card-title>RouteCast</ion-card-title>
-    </div>
-  </ion-card-header>
+<section class="panel" [class.collapsed]="collapsed()">
+  <header class="header">
+    <tui-icon icon="@tui.cloud-rain" class="logo" />
+    <h1>RouteCast</h1>
+    <button
+      tuiIconButton
+      type="button"
+      appearance="flat"
+      size="s"
+      class="toggle"
+      [iconStart]="collapsed() ? '@tui.chevron-up' : '@tui.chevron-down'"
+      [attr.aria-expanded]="!collapsed()"
+      (click)="collapsed.set(!collapsed())"
+    >
+      {{ collapsed() ? 'Show panel' : 'Hide panel' }}
+    </button>
+  </header>
 
-  <ion-card-content>
+  <div class="body">
+    <tui-textfield iconStart="@tui.map-pin" [stringify]="placeName">
+      <label tuiLabel>From</label>
+      <input
+        tuiComboBox
+        autocomplete="off"
+        [strict]="false"
+        [ngModel]="origin()"
+        (ngModelChange)="origin.set($event)"
+        (input)="onOriginInput($event)"
+      />
+      <tui-data-list-wrapper *tuiDropdown [items]="originSuggestions()" />
+    </tui-textfield>
+    <tui-textfield iconStart="@tui.flag" [stringify]="placeName">
+      <label tuiLabel>To</label>
+      <input
+        tuiComboBox
+        autocomplete="off"
+        [strict]="false"
+        [ngModel]="destination()"
+        (ngModelChange)="destination.set($event)"
+        (input)="onDestinationInput($event)"
+      />
+      <tui-data-list-wrapper *tuiDropdown [items]="destinationSuggestions()" />
+    </tui-textfield>
 
-    <!-- Origin -->
-    <div class="input-group">
-      <ion-item lines="full" class="input-item">
-        <ion-icon name="locate-outline" slot="start" color="primary"></ion-icon>
-        <ion-input
-          label="From"
-          labelPlacement="floating"
-          [value]="originQuery()"
-          (ionInput)="onOriginInput($event)"
-          placeholder="Starting point"
-          clearInput="true">
-        </ion-input>
-      </ion-item>
-      @if (originSuggestions().length > 0) {
-        <ion-list class="suggestions-list">
-          @for (s of originSuggestions(); track s.id) {
-            <ion-item button detail="false" lines="full" (click)="selectOrigin(s)">
-              <ion-icon name="location-outline" slot="start" color="medium"></ion-icon>
-              <ion-label class="suggestion-label">{{ s.place_name }}</ion-label>
-            </ion-item>
-          }
-        </ion-list>
-      }
-    </div>
-
-    <!-- Destination -->
-    <div class="input-group">
-      <ion-item lines="full" class="input-item">
-        <ion-icon name="flag-outline" slot="start" color="danger"></ion-icon>
-        <ion-input
-          label="To"
-          labelPlacement="floating"
-          [value]="destinationQuery()"
-          (ionInput)="onDestinationInput($event)"
-          placeholder="Destination"
-          clearInput="true">
-        </ion-input>
-      </ion-item>
-      @if (destinationSuggestions().length > 0) {
-        <ion-list class="suggestions-list">
-          @for (s of destinationSuggestions(); track s.id) {
-            <ion-item button detail="false" lines="full" (click)="selectDestination(s)">
-              <ion-icon name="location-outline" slot="start" color="medium"></ion-icon>
-              <ion-label class="suggestion-label">{{ s.place_name }}</ion-label>
-            </ion-item>
-          }
-        </ion-list>
-      }
-    </div>
-
-    <!-- Departure -->
-    <div class="departure-row">
-      <ion-item lines="full" class="departure-item">
-        <ion-icon name="calendar-outline" slot="start"></ion-icon>
-        <ion-input
-          label="Date"
-          labelPlacement="floating"
-          type="date"
+    <div class="departure">
+      <tui-textfield>
+        <label tuiLabel>Date</label>
+        <input
+          tuiInputDate
           [min]="minDate"
           [max]="maxDate"
-          [value]="departureDate()"
-          (ionChange)="onDateChange($event)">
-        </ion-input>
-      </ion-item>
-      <ion-item lines="full" class="departure-item">
-        <ion-icon name="time-outline" slot="start"></ion-icon>
-        <ion-input
-          label="Time"
-          labelPlacement="floating"
-          type="time"
-          [value]="departureTime()"
-          (ionChange)="onTimeChange($event)">
-        </ion-input>
-      </ion-item>
+          [ngModel]="departureDate()"
+          (ngModelChange)="departureDate.set($event)"
+        />
+        <tui-calendar *tuiDropdown />
+      </tui-textfield>
+      <tui-textfield>
+        <label tuiLabel>Time</label>
+        <input
+          tuiInputTime
+          [ngModel]="departureTime()"
+          (ngModelChange)="departureTime.set($event)"
+        />
+      </tui-textfield>
     </div>
 
-    <!-- Search Button -->
-    <ion-button
-      expand="block"
-      class="search-btn"
-      (click)="searchRoute()"
-      [disabled]="isLoading()">
-      @if (isLoading()) {
-        <ion-spinner name="crescent" slot="start"></ion-spinner>
-        Finding routes...
-      } @else {
-        <ion-icon name="search-outline" slot="start"></ion-icon>
-        Get Routes with Weather
-      }
-    </ion-button>
+    <button tuiButton type="button" iconStart="@tui.search" [loading]="isLoading()" (click)="searchRoute()">
+      Get routes with weather
+    </button>
 
-    <!-- Error -->
     @if (error()) {
-      <div class="error-msg">
-        <ion-icon name="warning-outline"></ion-icon>
-        <span>{{ error() }}</span>
-      </div>
+      <div tuiNotification appearance="negative" size="m" role="alert">{{ error() }}</div>
     }
 
-    <!-- Route Options -->
-    @if (routeOptions().length > 0) {
-      <div class="route-options">
-        @for (route of routeOptions(); track route.index) {
-          <div
-            class="route-card"
-            [class.selected]="selectedRouteIndex() === route.index"
-            (click)="selectRoute(route.index)">
-
-            <div class="route-card-top">
-              <div class="route-card-left">
-                <span class="route-badge" [class.badge-fastest]="routeLabel(route, routeOptions()) === 'Fastest'"
-                  [class.badge-shortest]="routeLabel(route, routeOptions()) === 'Shortest'">
-                  {{ routeLabel(route, routeOptions()) }}
-                </span>
-                <div class="route-stats">
-                  <span class="route-distance">{{ formatDistance(route.distance) }}</span>
-                  <span class="route-sep">·</span>
-                  <span class="route-duration">{{ formatDuration(route.duration) }}</span>
-                </div>
-              </div>
-              <div class="route-avg-rain">
-                <span class="rain-circle" [style.background]="route.weatherSegments[Math.floor(route.weatherSegments.length/2)]?.color ?? '#9E9E9E'"></span>
-                <span class="rain-pct">{{ route.avgRainProbability === null ? 'No data' : route.avgRainProbability + '%' }}</span>
-              </div>
-            </div>
-
-            <!-- Weather colour bar -->
-            <div class="weather-bar">
-              @for (seg of route.weatherSegments; track $index) {
-                <div class="weather-bar-seg" [style.background-color]="seg.color"
-                  [title]="seg.rainProbability === null ? 'No forecast for this point' : seg.rainProbability + '% rain at this point'"></div>
-              }
-            </div>
-
-          </div>
-        }
-      </div>
+    @for (route of routeOptions(); track route.index) {
+      <button
+        type="button"
+        class="route"
+        [class.selected]="selectedRouteIndex() === route.index"
+        [attr.aria-pressed]="selectedRouteIndex() === route.index"
+        (click)="selectRoute(route.index)"
+      >
+        <span class="route-top">
+          <span tuiBadge size="s">{{ routeLabel(route, routeOptions()) }}</span>
+          <span class="rain">
+            {{ route.avgRainProbability === null ? 'No data' : route.avgRainProbability + '% avg rain' }}
+          </span>
+        </span>
+        <span class="stats">
+          <strong>{{ formatDuration(route.duration) }}</strong>
+          {{ formatDistance(route.distance) }}
+        </span>
+        <span class="bar">
+          @for (seg of route.weatherSegments; track $index) {
+            <span
+              [style.background-color]="seg.color"
+              [title]="seg.rainProbability === null ? 'No forecast for this point' : seg.rainProbability + '% rain at this point'"
+            ></span>
+          }
+        </span>
+      </button>
     }
 
-  </ion-card-content>
-</ion-card>
+    <app-weather-legend />
+  </div>
+</section>
