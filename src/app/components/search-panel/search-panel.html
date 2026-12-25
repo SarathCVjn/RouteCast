@@ -127,7 +127,9 @@
     <div aria-live="polite">
       @if (selectedRoute(); as route) {
         <p class="verdict">
-          @if (route.worst?.condition?.snow) {
+          @if (roadFirst(route)) {
+            <tui-icon icon="@tui.triangle-alert" class="snow warning" />
+          } @else if (route.worst?.condition?.snow) {
             <tui-icon icon="@tui.snowflake" class="snow" />
           }
           {{ verdict(route) }}
@@ -135,6 +137,18 @@
             <span class="muted">{{ detail(route) }}</span>
           }
         </p>
+        @if (route.road) {
+          <p class="road">
+            @if (roadFirst(route)) {
+              @if (route.worst; as worst) {
+                Also {{ worst.condition!.label.toLowerCase() }} on the way.
+              }
+            } @else {
+              {{ roadLabels[route.road] }} on the road from {{ formatTime(route.roadTime!) }}.
+            }
+            Estimated from the forecast, not a road report.
+          </p>
+        }
       }
     </div>
 
@@ -154,12 +168,16 @@
             }
           </span>
           <span class="muted">
-            @if (route.worst?.condition?.snow) {
+            @if (roadFirst(route)) {
+              <tui-icon icon="@tui.triangle-alert" class="snow warning" />
+            } @else if (route.worst?.condition?.snow) {
               <tui-icon icon="@tui.snowflake" class="snow" />
             }
             {{
               route.peakRain === null
                 ? 'No data'
+                : roadFirst(route)
+                  ? roadLabels[route.road!] + ' · peak ' + route.peakRain + '%'
                 : route.worst
                   ? route.worst.condition!.label + ' · peak ' + route.peakRain + '%'
                   : 'Peak ' + route.peakRain + '% ' + noun(route)
@@ -178,7 +196,10 @@
               [title]="
                 seg.rainProbability === null
                   ? 'No forecast for this stretch'
-                  : seg.rainProbability + '% chance' + (seg.condition ? ' · ' + seg.condition.label : '')
+                  : seg.rainProbability +
+                    '% chance' +
+                    (seg.condition ? ' · ' + seg.condition.label : '') +
+                    (seg.road ? ' · ' + roadLabels[seg.road] : '')
               "
             ></span>
           }

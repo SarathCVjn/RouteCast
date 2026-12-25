@@ -3,6 +3,7 @@ import { TuiIcon } from '@taiga-ui/core';
 import { RAIN_BANDS, rainColor } from '../../models/rain-scale';
 import { DepartureOption, departureAdvice } from '../../utils/departure-outlook';
 import { hazardLevel } from '../../utils/precipitation';
+import { ROAD_LABELS, roadLevel } from '../../utils/road-condition';
 
 @Component({
   selector: 'app-departure-outlook',
@@ -16,20 +17,24 @@ export class DepartureOutlookComponent {
 
   readonly advice = computed(() => departureAdvice(this.options(), RAIN_BANDS[0].max));
   readonly color = rainColor;
+  readonly roadLabels = ROAD_LABELS;
   /**
-   * Bar height only shows chance, so snow and heavy or dangerous weather get an icon.
-   * The warning colour is kept for heavy and dangerous.
+   * Bar height only shows chance, so snow, road hazards and heavy or dangerous weather get an
+   * icon. The warning colour is kept for possible ice and heavy or dangerous weather.
    */
   readonly icon = (option: DepartureOption) => {
-    if (option.worst?.snow) return '@tui.snowflake';
+    if (option.road === 'ice') return '@tui.triangle-alert';
+    if (option.worst?.snow || option.road === 'snow') return '@tui.snowflake';
     return this.severe(option) ? '@tui.triangle-alert' : null;
   };
-  readonly severe = (option: DepartureOption) => hazardLevel(option.worst) >= 4;
+  readonly severe = (option: DepartureOption) =>
+    Math.max(hazardLevel(option.worst), roadLevel(option.road)) >= 4;
 
   label(option: DepartureOption): string {
     if (option.peak === null) return `Leave ${this.when(option.departure)}, no forecast`;
     const worst = option.worst ? `, ${option.worst.label.toLowerCase()}` : '';
-    return `Leave ${this.when(option.departure)}, peak chance ${option.peak}%${worst}`;
+    const road = option.road ? `, ${ROAD_LABELS[option.road].toLowerCase()}` : '';
+    return `Leave ${this.when(option.departure)}, peak chance ${option.peak}%${worst}${road}`;
   }
 
   time(date: Date): string {

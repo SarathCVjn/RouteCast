@@ -3,12 +3,15 @@
   <p>
     @if (advice.better; as better) {
       <strong>Leave {{ when(better.departure) }}:</strong>
-      @if (advice.milder) {
-        avoids {{ options()[0].worst!.label.toLowerCase() }}.
+      @if (advice.avoids) {
+        avoids {{ advice.avoids }}.
         {{ better.worst ? 'Worst is ' + better.worst.label.toLowerCase() + ', peak' : 'Peak' }}
         chance {{ better.peak }}%.
       } @else {
         peak chance drops from {{ options()[0].peak }}% to {{ better.peak }}%.
+      }
+      @if (better.road) {
+        {{ roadLabels[better.road] }} even then.
       }
     } @else if (advice.alwaysDry) {
       Mostly dry whenever you leave in the following 12 hours.

@@ -16,7 +16,8 @@ import { rainBand } from '../../models/rain-scale';
 import { bestWeatherIndex } from '../../utils/departure-outlook';
 import { sliceRoute } from '../../utils/route-timeline';
 import { newSessionId } from '../../utils/place-search';
-import { amountText, precipitationNoun } from '../../utils/precipitation';
+import { amountText, hazardLevel, precipitationNoun } from '../../utils/precipitation';
+import { ROAD_LABELS, roadLevel, worstRoad } from '../../utils/road-condition';
 import { MY_LOCATION_ID, SharedTrip, buildTripLink, parseTripLink } from '../../utils/trip-link';
 import { DepartureOutlookComponent } from '../departure-outlook/departure-outlook';
 import { WeatherLegendComponent } from '../weather-legend/weather-legend';
@@ -342,11 +343,15 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
     return this.weatherService.getWeatherAlongRoute(sliceRoute(route.steps), departure).pipe(
       map(({ segments, outlook }): RouteOption => {
         const peak = this.wettest(segments);
+        const road = worstRoad(segments.map((s) => s.road));
+        const roadStart = road ? segments.find((s) => s.road === road)! : null;
         return {
           ...route,
           weatherSegments: segments,
           outlook,
           worst: this.mostSerious(segments),
+          road,
+          roadTime: roadStart ? new Date(departure.getTime() + roadStart.startSec * 1000) : null,
           peakRain: peak?.rainProbability ?? null,
           peakTime: peak ? new Date(departure.getTime() + peak.startSec * 1000) : null,
         };
@@ -403,8 +408,16 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
     return precipitationNoun(route.weatherSegments);
   }
 
+  readonly roadLabels = ROAD_LABELS;
+
+  /** Whether what is on the road matters at least as much as what is falling. */
+  roadFirst(route: RouteOption): boolean {
+    return route.road !== null && roadLevel(route.road) >= hazardLevel(route.worst?.condition ?? null);
+  }
+
   verdict(route: RouteOption): string {
     if (route.peakRain === null) return 'No forecast for this trip';
+    if (this.roadFirst(route)) return ROAD_LABELS[route.road!];
     if (route.worst) {
       const chance = route.worst.rainProbability! > 45 ? 'likely' : 'possible';
       return `${route.worst.condition!.label} ${chance}`;
@@ -418,6 +431,9 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
   /** When and how hard the most serious stretch is, then the peak chance. */
   detail(route: RouteOption): string {
     const { worst, peakRain } = route;
+    if (this.roadFirst(route)) {
+      return `on the road from ${this.formatTime(route.roadTime!)} · peak chance ${peakRain}%`;
+    }
     if (!worst) return `peak ${peakRain}% around ${this.formatTime(route.peakTime!)}`;
     const departure = this.searched()!.departure.getTime();
     const time = this.formatTime(new Date(departure + worst.startSec * 1000));

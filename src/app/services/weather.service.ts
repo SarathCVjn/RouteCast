@@ -7,6 +7,7 @@ import { WeatherSegment } from '../models/route.model';
 import { RouteSlice } from '../utils/route-timeline';
 import { DepartureOption } from '../utils/departure-outlook';
 import { conditionFor, worstLikely } from '../utils/precipitation';
+import { LOOK_BACK_HOURS, RoadHazard, roadHazard, worstRoad } from '../utils/road-condition';
 
 /** Days of hourly data requested. One more than the date picker offers, as a time zone margin. */
 const FORECAST_DAYS = 8;
@@ -28,6 +29,8 @@ interface OpenMeteoLocation {
     snowfall: (number | null)[]; // cm
     weather_code: (number | null)[];
     temperature_2m: (number | null)[];
+    snow_depth: (number | null)[]; // metres
+    soil_temperature_0cm: (number | null)[]; // °C at the ground surface
   };
 }
 
@@ -37,10 +40,18 @@ interface Forecast {
   amount: number | null;
   snowfall: number | null;
   code: number | null;
+  road: RoadHazard | null;
   failed?: boolean;
 }
 
-const NO_FORECAST: Forecast = { rain: null, temp: null, amount: null, snowfall: null, code: null };
+const NO_FORECAST: Forecast = {
+  rain: null,
+  temp: null,
+  amount: null,
+  snowfall: null,
+  code: null,
+  road: null,
+};
 
 @Injectable({ providedIn: 'root' })
 export class WeatherService {
@@ -52,7 +63,7 @@ export class WeatherService {
 
     const lats = slices.map((s) => s.midpoint[1].toFixed(4)).join(',');
     const lons = slices.map((s) => s.midpoint[0].toFixed(4)).join(',');
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&hourly=precipitation_probability,precipitation,snowfall,weather_code,temperature_2m&timeformat=unixtime&forecast_days=${FORECAST_DAYS}`;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&hourly=precipitation_probability,precipitation,snowfall,weather_code,temperature_2m,snow_depth,soil_temperature_0cm&timeformat=unixtime&forecast_days=${FORECAST_DAYS}&past_days=1`;
 
     // A single location comes back as an object, several as an array
     return this.http.get<OpenMeteoLocation | OpenMeteoLocation[]>(url).pipe(
@@ -71,6 +82,7 @@ export class WeatherService {
               departure: new Date(start),
               peak: this.peakRain(results),
               worst: worstLikely(results),
+              road: worstRoad(results.map((r) => r.road)),
             };
           }),
         };
@@ -92,6 +104,7 @@ export class WeatherService {
       precipitation: results[i].amount,
       snowfall: results[i].snowfall,
       condition: conditionFor(results[i].code, results[i].rain),
+      road: results[i].road,
       failed: results[i].failed ?? false,
       color: rainColor(results[i].rain),
     }));
@@ -115,12 +128,24 @@ export class WeatherService {
         ? covering - 1
         : covering;
 
+    const temp = hourly.temperature_2m[nearest] ?? null;
+    const recent = hourly.precipitation.slice(
+      Math.max(0, covering - LOOK_BACK_HOURS + 1),
+      covering + 1,
+    );
+
     return {
+      road: roadHazard({
+        snowDepth: hourly.snow_depth[nearest] ?? null,
+        // Not every model has a ground temperature; air temperature is the next best guide
+        groundTemp: hourly.soil_temperature_0cm[nearest] ?? temp,
+        recentPrecipitation: recent.reduce<number>((sum, mm) => sum + (mm ?? 0), 0),
+      }),
       rain: hourly.precipitation_probability[covering] ?? null,
       amount: hourly.precipitation[covering] ?? null,
       snowfall: hourly.snowfall[covering] ?? null,
       code: hourly.weather_code[covering] ?? null,
-      temp: hourly.temperature_2m[nearest] ?? null,
+      temp,
     };
   }
 }

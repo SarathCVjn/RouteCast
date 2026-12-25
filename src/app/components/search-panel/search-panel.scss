@@ -139,6 +139,16 @@
   font-size: 1rem;
 }
 
+.warning {
+  color: var(--tui-status-warning);
+}
+
+.road {
+  margin: -0.375rem 0 0;
+  color: var(--tui-text-secondary);
+  font: var(--tui-typography-body-s);
+}
+
 .problem {
   display: flex;
   flex-direction: column;

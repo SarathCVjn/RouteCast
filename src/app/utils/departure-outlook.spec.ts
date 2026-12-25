@@ -1,11 +1,18 @@
 import { bestWeatherIndex, departureAdvice } from './departure-outlook';
+import { RoadHazard } from './road-condition';
 import { Condition } from './precipitation';
 
 const DRIZZLE = { label: 'Drizzle', severity: 1, snow: false };
 const HEAVY_RAIN = { label: 'Heavy rain', severity: 6, snow: false };
 const THUNDERSTORM = { label: 'Thunderstorm', severity: 10, snow: false };
 
-const option = (peak: number | null, worst: Condition | null = null, hour = 0) => ({
+const option = (
+  peak: number | null,
+  worst: Condition | null = null,
+  hour = 0,
+  road: RoadHazard | null = null,
+) => ({
+  road,
   departure: new Date(hour * 3_600_000),
   peak,
   worst,
@@ -43,7 +50,7 @@ describe('departureAdvice', () => {
   it('prefers milder weather even at a higher chance', () => {
     const outlook = [option(50, THUNDERSTORM), option(65, DRIZZLE, 1)];
 
-    expect(departureAdvice(outlook, 20)).toMatchObject({ better: outlook[1], milder: true });
+    expect(departureAdvice(outlook, 20)).toMatchObject({ better: outlook[1], avoids: 'thunderstorm' });
   });
 
   it('never suggests a drier departure with more serious weather', () => {
@@ -55,12 +62,34 @@ describe('departureAdvice', () => {
   it('uses chance to choose between equally serious departures', () => {
     const outlook = [option(90, HEAVY_RAIN), option(50, HEAVY_RAIN, 1)];
 
-    expect(departureAdvice(outlook, 20)).toMatchObject({ better: outlook[1], milder: false });
+    expect(departureAdvice(outlook, 20)).toMatchObject({ better: outlook[1], avoids: null });
+  });
+});
+
+describe('road hazards', () => {
+  it('suggests waiting for possible ice to clear, on an otherwise dry trip', () => {
+    const outlook = [option(0, null, 0, 'ice'), option(0, null, 1, 'ice'), option(0, null, 2)];
+
+    expect(departureAdvice(outlook, 20)).toMatchObject({
+      better: outlook[2],
+      avoids: 'possible ice',
+      alwaysDry: false,
+    });
+  });
+
+  it('does not call it dry weather while snow may be lying', () => {
+    const outlook = [option(0, null, 0, 'snow'), option(0, null, 1, 'snow')];
+
+    expect(departureAdvice(outlook, 20)).toMatchObject({ better: null, alwaysDry: false });
   });
 });
 
 describe('bestWeatherIndex', () => {
-  const route = (peak: number | null, worst: Condition | null = null) => ({ peak, worst });
+  const route = (
+    peak: number | null,
+    worst: Condition | null = null,
+    road: RoadHazard | null = null,
+  ) => ({ peak, worst, road });
 
   it('prefers milder weather even at a higher chance', () => {
     expect(bestWeatherIndex([route(50, THUNDERSTORM), route(65, DRIZZLE)])).toBe(1);
@@ -75,5 +104,9 @@ describe('bestWeatherIndex', () => {
     expect(bestWeatherIndex([route(10)])).toBeNull();
     expect(bestWeatherIndex([route(10), route(null)])).toBeNull();
     expect(bestWeatherIndex([route(10), undefined])).toBeNull();
+  });
+
+  it('prefers the route without possible ice', () => {
+    expect(bestWeatherIndex([route(0, null, 'ice'), route(60, DRIZZLE)])).toBe(1);
   });
 });
