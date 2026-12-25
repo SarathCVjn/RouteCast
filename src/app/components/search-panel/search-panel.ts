@@ -13,6 +13,7 @@ import { WeatherService } from '../../services/weather.service';
 import { GeocodeSuggestion, RawRoute, RouteOption, WeatherSegment } from '../../models/route.model';
 import { rainBand } from '../../models/rain-scale';
 import { sliceRoute } from '../../utils/route-timeline';
+import { newSessionId } from '../../utils/place-search';
 import { DepartureOutlookComponent } from '../departure-outlook/departure-outlook';
 import { WeatherLegendComponent } from '../weather-legend/weather-legend';
 
@@ -49,6 +50,8 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
   /** A collapsed panel must not stay collapsed (and inert) on a wide screen. */
   private onWidthChange = () => this.collapsed.set(false);
 
+  private originSession = newSessionId();
+  private destinationSession = newSessionId();
   private originInput$ = new Subject<string>();
   private destinationInput$ = new Subject<string>();
 
@@ -106,8 +109,16 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.narrow.addEventListener('change', this.onWidthChange);
-    this.subs.add(this.suggestionsFor(this.originInput$, this.originSuggestions));
-    this.subs.add(this.suggestionsFor(this.destinationInput$, this.destinationSuggestions));
+    this.subs.add(
+      this.suggestionsFor(this.originInput$, this.originSuggestions, () => this.originSession),
+    );
+    this.subs.add(
+      this.suggestionsFor(
+        this.destinationInput$,
+        this.destinationSuggestions,
+        () => this.destinationSession,
+      ),
+    );
 
     // When user clicks a route line on the map, sync with the panel
     this.subs.add(
@@ -131,13 +142,14 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
   private suggestionsFor(
     input$: Subject<string>,
     target: { set(value: GeocodeSuggestion[]): void },
+    session: () => string,
   ): Subscription {
     return input$.pipe(
       debounceTime(350),
       distinctUntilChanged(),
       // catchError inside switchMap: one failed lookup must not end autocomplete
       switchMap((q) => q.length > 2
-        ? this.mapService.geocode(q).pipe(catchError(() => of([])))
+        ? this.mapService.suggest(q, session()).pipe(catchError(() => of([])))
         : of([]))
     ).subscribe((s) => target.set(s));
   }
@@ -163,6 +175,7 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
         this.origin.set({
           id: 'my-location',
           place_name: 'My location',
+          session: '',
           center: [coords.longitude, coords.latitude],
         });
       },
@@ -197,10 +210,18 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
     this.routeOptions.set([]);
     this.mapService.clearRoute();
 
-    this.mapService.getDirections(origin.center, destination.center).pipe(
+    let ends: [[number, number], [number, number]];
+    forkJoin([this.mapService.locate(origin), this.mapService.locate(destination)]).pipe(
+      switchMap((positions) => {
+        ends = positions;
+        return this.mapService.getDirections(...positions);
+      }),
       switchMap((rawRoutes) => forkJoin(rawRoutes.map((r) => this.withWeather(r, departure)))),
     ).subscribe({
       next: (routes) => {
+        // Looking up a position ends a search session
+        this.originSession = newSessionId();
+        this.destinationSession = newSessionId();
         this.searched.set({ from: origin.place_name, to: destination.place_name, departure });
         this.routeOptions.set(routes);
         this.selectedRouteIndex.set(0);
@@ -208,7 +229,7 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
         this.collapsed.set(false);
         this.isLoading.set(false);
         this.mapService.renderRoutes(routes, 0, departure);
-        this.mapService.addRouteMarkers(origin.center, destination.center);
+        this.mapService.addRouteMarkers(...ends);
         this.fitMapAfterRender();
       },
       error: () => this.fail('Could not find a route. Check both places and try again.'),
