@@ -3,25 +3,28 @@
   <p>
     @if (advice.better; as better) {
       <strong>Leave {{ when(better.departure) }}:</strong>
-      peak rain drops from {{ options()[0].peak }}% to {{ better.peak }}%.
+      @if (advice.milder) {
+        avoids {{ options()[0].worst!.label.toLowerCase() }}.
+        {{ better.worst ? 'Worst is ' + better.worst.label.toLowerCase() + ', peak' : 'Peak' }}
+        chance {{ better.peak }}%.
+      } @else {
+        peak chance drops from {{ options()[0].peak }}% to {{ better.peak }}%.
+      }
     } @else if (advice.alwaysDry) {
       Mostly dry whenever you leave in the following 12 hours.
     } @else {
-      No clearly drier time in the following 12 hours.
+      No clearly better time in the following 12 hours.
     }
   </p>
-  <div class="hours" role="group" aria-label="Rain by departure time">
+  <div class="hours" role="group" aria-label="Weather by departure time">
     @for (option of options(); track option.departure.getTime()) {
       <button
         type="button"
         [class.current]="$first"
         [class.best]="option === advice.better"
         [disabled]="$first"
-        [attr.aria-label]="
-          'Leave ' +
-          when(option.departure) +
-          (option.peak === null ? ', no forecast' : ', peak ' + option.peak + '% rain')
-        "
+        [attr.aria-label]="label(option)"
+        [title]="label(option)"
         (click)="choose.emit(option.departure)"
       >
         <span class="column">
@@ -32,6 +35,9 @@
           ></span>
         </span>
         <span>{{ time(option.departure) }}</span>
+        @if (severe(option)) {
+          <tui-icon icon="@tui.triangle-alert" class="warning" />
+        }
       </button>
     }
   </div>

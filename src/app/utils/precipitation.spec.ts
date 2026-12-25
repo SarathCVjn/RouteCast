@@ -1,4 +1,4 @@
-import { conditionFor } from './precipitation';
+import { conditionFor, hazardLevel, worstLikely } from './precipitation';
 
 describe('conditionFor', () => {
   it('names the type and intensity', () => {
@@ -22,5 +22,24 @@ describe('conditionFor', () => {
     expect(conditionFor(3, 90)).toBeNull();
     expect(conditionFor(null, 90)).toBeNull();
     expect(conditionFor(61, null)).toBeNull();
+  });
+});
+
+describe('hazardLevel', () => {
+  it('groups conditions from none to dangerous', () => {
+    const levels = [3, 53, 63, 65, 95].map((code) => hazardLevel(conditionFor(code, 80)));
+
+    expect(levels).toEqual([0, 1, 2, 3, 4]);
+  });
+});
+
+describe('worstLikely', () => {
+  it('ignores a serious condition that is very unlikely', () => {
+    const points = [
+      { code: 95, rain: 10 },
+      { code: 53, rain: 80 },
+    ];
+
+    expect(worstLikely(points)?.label).toBe('Drizzle');
   });
 });

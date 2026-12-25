@@ -53,6 +53,14 @@ button {
   background: var(--tui-background-neutral-1);
 }
 
+// TuiIcon is 1.5rem by default
+.warning {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--tui-status-warning);
+  font-size: 0.875rem;
+}
+
 // A sliver stays visible at 0%
 .fill {
   width: 100%;
