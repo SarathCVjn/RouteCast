@@ -5,6 +5,7 @@ import { map, tap } from 'rxjs/operators';
 import mapboxgl from 'mapbox-gl';
 import { NO_DATA_COLOR } from '../models/rain-scale';
 import { SearchBoxSuggestion, toSuggestions } from '../utils/place-search';
+import { amountText } from '../utils/precipitation';
 import { environment } from '../../environments/environment';
 import { GeocodeSuggestion, RawRoute, RouteOption } from '../models/route.model';
 
@@ -149,6 +150,8 @@ export class MapService {
         temperature: segment.temperature,
         condition: segment.condition?.label ?? '',
         precipitation: segment.precipitation,
+        snowfall: segment.snowfall,
+        snow: segment.condition?.snow ?? false,
         arrivalTime: this.formatTime(departureTime, segment.startSec),
       },
       geometry: { type: 'LineString' as const, coordinates: segment.line },
@@ -275,7 +278,7 @@ export class MapService {
           <span class="rain-dot" style="background:${label.segment.color}"></span>
           ${this.formatRain(label.segment.rainProbability)}
         </span>
-        ${label.segment.condition ? `<span>${label.segment.condition.label}</span>` : ''}
+        ${label.segment.condition ? `<span>${label.segment.condition.snow ? '❄︎ ' : ''}${label.segment.condition.label}</span>` : ''}
         <span>${this.formatTemperature(label.segment.temperature)} · ${this.formatTime(departureTime, label.sec)}</span>`;
       const marker = new mapboxgl.Marker({ element: el, anchor: 'bottom', offset: [0, -label.lift] })
         .setLngLat(label.coord)
@@ -339,10 +342,15 @@ export class MapService {
       const rain = this.formatRain(feature.properties['rainProbability']);
       const temp = this.formatTemperature(feature.properties['temperature']);
       const condition = feature.properties['condition'];
-      const amount = feature.properties['precipitation'];
+      const snow = feature.properties['snow'] === true;
+      const amount = amountText(
+        snow,
+        feature.properties['precipitation'] ?? null,
+        feature.properties['snowfall'] ?? null,
+      );
       // Both strings come from our own tables, so they are safe in the popup markup
       const falling = condition
-        ? ` &middot; ${condition}${amount >= 0.1 ? ` ${Number(amount).toFixed(1)} mm/h` : ''}`
+        ? ` &middot; ${snow ? '❄︎ ' : ''}${condition}${amount && ' ' + amount}`
         : '';
       const color = feature.properties['color'] ?? NO_DATA_COLOR;
       const time = feature.properties['arrivalTime'] ?? '';

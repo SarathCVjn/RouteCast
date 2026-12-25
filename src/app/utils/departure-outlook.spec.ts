@@ -1,9 +1,9 @@
 import { bestWeatherIndex, departureAdvice } from './departure-outlook';
 import { Condition } from './precipitation';
 
-const DRIZZLE = { label: 'Drizzle', severity: 1 };
-const HEAVY_RAIN = { label: 'Heavy rain', severity: 6 };
-const THUNDERSTORM = { label: 'Thunderstorm', severity: 10 };
+const DRIZZLE = { label: 'Drizzle', severity: 1, snow: false };
+const HEAVY_RAIN = { label: 'Heavy rain', severity: 6, snow: false };
+const THUNDERSTORM = { label: 'Thunderstorm', severity: 10, snow: false };
 
 const option = (peak: number | null, worst: Condition | null = null, hour = 0) => ({
   departure: new Date(hour * 3_600_000),

@@ -16,7 +16,8 @@ export interface WeatherSegment {
   startSec: number; // driving time from departure to the start of this slice
   rainProbability: number | null; // null when no forecast is available
   temperature: number | null; // °C at the time you pass
-  precipitation: number | null; // mm in the hour you pass
+  precipitation: number | null; // mm in the hour you pass, including melted snow
+  snowfall: number | null; // cm of new snow in that hour
   condition: Condition | null; // null when nothing worth naming is expected
   failed: boolean; // the forecast request itself failed
   color: string;

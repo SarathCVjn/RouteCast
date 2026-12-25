@@ -16,6 +16,7 @@ import { rainBand } from '../../models/rain-scale';
 import { bestWeatherIndex } from '../../utils/departure-outlook';
 import { sliceRoute } from '../../utils/route-timeline';
 import { newSessionId } from '../../utils/place-search';
+import { amountText, precipitationNoun } from '../../utils/precipitation';
 import { MY_LOCATION_ID, SharedTrip, buildTripLink, parseTripLink } from '../../utils/trip-link';
 import { DepartureOutlookComponent } from '../departure-outlook/departure-outlook';
 import { WeatherLegendComponent } from '../weather-legend/weather-legend';
@@ -398,13 +399,20 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
     return new Date(day.year, day.month, day.day, time.hours, time.minutes);
   }
 
+  noun(route: RouteOption): string {
+    return precipitationNoun(route.weatherSegments);
+  }
+
   verdict(route: RouteOption): string {
     if (route.peakRain === null) return 'No forecast for this trip';
     if (route.worst) {
       const chance = route.worst.rainProbability! > 45 ? 'likely' : 'possible';
       return `${route.worst.condition!.label} ${chance}`;
     }
-    return rainBand(route.peakRain).verdict;
+    const noun = this.noun(route);
+    return rainBand(route.peakRain)
+      .verdict.replace('Rain', noun[0].toUpperCase() + noun.slice(1))
+      .replace('rain', noun);
   }
 
   /** When and how hard the most serious stretch is, then the peak chance. */
@@ -413,8 +421,8 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
     if (!worst) return `peak ${peakRain}% around ${this.formatTime(route.peakTime!)}`;
     const departure = this.searched()!.departure.getTime();
     const time = this.formatTime(new Date(departure + worst.startSec * 1000));
-    const amount = worst.precipitation! >= 0.1 ? `, ${worst.precipitation!.toFixed(1)} mm/h` : '';
-    return `around ${time}${amount} · peak chance ${peakRain}%`;
+    const amount = amountText(worst.condition!.snow, worst.precipitation, worst.snowfall);
+    return `around ${time}${amount && ', ' + amount} · peak chance ${peakRain}%`;
   }
 
   formatTime(date: Date): string {

@@ -132,6 +132,13 @@
   color: var(--tui-text-primary);
 }
 
+.snow {
+  width: 1rem;
+  height: 1rem;
+  vertical-align: text-bottom;
+  font-size: 1rem;
+}
+
 .problem {
   display: flex;
   flex-direction: column;

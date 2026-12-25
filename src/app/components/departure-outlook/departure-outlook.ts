@@ -16,8 +16,15 @@ export class DepartureOutlookComponent {
 
   readonly advice = computed(() => departureAdvice(this.options(), RAIN_BANDS[0].max));
   readonly color = rainColor;
-  /** Heavy or dangerous weather gets a warning mark, since bar height only shows chance. */
-  readonly severe = (option: DepartureOption) => hazardLevel(option.worst) >= 3;
+  /**
+   * Bar height only shows chance, so snow and heavy or dangerous weather get an icon.
+   * The warning colour is kept for heavy and dangerous.
+   */
+  readonly icon = (option: DepartureOption) => {
+    if (option.worst?.snow) return '@tui.snowflake';
+    return this.severe(option) ? '@tui.triangle-alert' : null;
+  };
+  readonly severe = (option: DepartureOption) => hazardLevel(option.worst) >= 4;
 
   label(option: DepartureOption): string {
     if (option.peak === null) return `Leave ${this.when(option.departure)}, no forecast`;

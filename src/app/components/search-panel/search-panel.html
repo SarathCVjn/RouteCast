@@ -127,6 +127,9 @@
     <div aria-live="polite">
       @if (selectedRoute(); as route) {
         <p class="verdict">
+          @if (route.worst?.condition?.snow) {
+            <tui-icon icon="@tui.snowflake" class="snow" />
+          }
           {{ verdict(route) }}
           @if (route.peakRain !== null) {
             <span class="muted">{{ detail(route) }}</span>
@@ -151,12 +154,15 @@
             }
           </span>
           <span class="muted">
+            @if (route.worst?.condition?.snow) {
+              <tui-icon icon="@tui.snowflake" class="snow" />
+            }
             {{
               route.peakRain === null
                 ? 'No data'
                 : route.worst
                   ? route.worst.condition!.label + ' · peak ' + route.peakRain + '%'
-                  : 'Peak ' + route.peakRain + '% rain'
+                  : 'Peak ' + route.peakRain + '% ' + noun(route)
             }}
           </span>
         </span>

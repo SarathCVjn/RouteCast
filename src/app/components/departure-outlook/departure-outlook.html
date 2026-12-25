@@ -35,8 +35,8 @@
           ></span>
         </span>
         <span>{{ time(option.departure) }}</span>
-        @if (severe(option)) {
-          <tui-icon icon="@tui.triangle-alert" class="warning" />
+        @if (icon(option); as name) {
+          <tui-icon [icon]="name" class="mark" [class.warning]="severe(option)" />
         }
       </button>
     }
