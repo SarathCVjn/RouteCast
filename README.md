@@ -8,7 +8,9 @@
 **See the rain before you drive through it.**
 
 An intelligent navigation app that overlays real-time, time-accurate weather forecasts<br/>
-directly onto your driving route — colour-coded by rain probability at the exact time you'd pass through.
+directly onto your driving route, for the time you'd actually pass each point.
+
+**[Try it live](https://sarathcvjn.github.io/RouteCast/)**
 
 [![Angular][angular-shield]][angular-url]
 [![Taiga UI][taiga-shield]][taiga-url]
@@ -25,32 +27,22 @@ directly onto your driving route — colour-coded by rain probability at the exa
 
 - [The Problem](#the-problem)
 - [The Solution](#the-solution)
-- [Feature Overview](#feature-overview)
-  - [1. Time-Accurate Weather Forecasts](#1-time-accurate-weather-forecasts)
-  - [2. Multi-Route Comparison](#2-multi-route-comparison)
-  - [3. Colour-Coded Route Overlay](#3-colour-coded-route-overlay)
-  - [4. 10-Point Weather Labels](#4-10-point-weather-labels)
-  - [5. Departure Time Picker](#5-departure-time-picker)
-  - [6. Hover Detail Tooltip](#6-hover-detail-tooltip)
-  - [7. Live Geocoding Search](#7-live-geocoding-search)
-  - [8. GPS Auto-Centre](#8-gps-auto-centre)
+- [Features](#features)
 - [Weather Colour Scale](#weather-colour-scale)
-- [Tech Stack](#tech-stack)
 - [How It Works](#how-it-works)
+- [Tech Stack](#tech-stack)
 - [Getting Started](#getting-started)
 - [Project Structure](#project-structure)
-- [External APIs](#external-apis)
+- [Costs and Limits](#costs-and-limits)
 - [Roadmap](#roadmap)
 
 </details>
 
 ## The Problem
 
-You're planning a 3-hour drive. It's sunny now, but will it be raining when you're halfway there?
+You're planning a 3-hour drive. It's sunny now, but will it be raining when you're halfway there? Will the pass be icy?
 
-- **Google Maps** shows traffic — not weather.
-- **Weather apps** show forecasts for cities — not for roads.
-- **You're left guessing.**
+Map apps show traffic, and weather apps show forecasts for towns rather than roads.
 
 <div align="right">
 
@@ -60,23 +52,11 @@ You're planning a 3-hour drive. It's sunny now, but will it be raining when you'
 
 ## The Solution
 
-RouteCast fetches weather data **for each point along your route, at the time you'd actually be there**.
+RouteCast fetches the forecast **for points along your route, at the time you'd actually be there**.
 
-> Departing at **2:00 PM** on a 20 km route, arriving at **4:00 PM**?
-> The weather at the 10 km midpoint is fetched for **3:00 PM** — not your departure time.
+> Leave at **2:00 PM** on a two-hour drive and the weather halfway is read for **3:00 PM**, not for your departure time.
 
-The route lights up in colour: **green** where it's clear, **amber** where it might rain, **red** where it will.
-
-```
-                                    42% - 3:15 PM
-                                        |
-  [Origin]===GREEN===GREEN===AMBER===AMBER===GREEN===RED===GREEN===[Destination]
-     2:00 PM                                                          4:00 PM
-
-  Route 1  Fastest    21.7 km  ·  41 min    Avg rain: 28%
-  Route 2  Shortest   19.3 km  ·  47 min    Avg rain: 12%  <-- less rain!
-  Route 3  Alternative 24.1 km ·  39 min    Avg rain: 45%
-```
+The route is coloured from **pale to deep blue** as the chance of rain or snow rises, and grey where there is no forecast.
 
 <div align="right">
 
@@ -84,93 +64,42 @@ The route lights up in colour: **green** where it's clear, **amber** where it mi
 
 </div>
 
-## Feature Overview
+## Features
 
-### `1` Time-Accurate Weather Forecasts
+### Forecasts for when you pass
 
-Weather at each waypoint is fetched for the **exact time you'd arrive there** — not your departure time. The system calculates cumulative driving duration from Mapbox step data and offsets each forecast accordingly.
+- The selected route is cut into slices of equal driving time, one per 10 minutes (between 8 and 48 per route). The same slices make up the timeline bar on each route card.
+- Each point carries the chance of rain or snow, temperature, amount (mm of rain or cm of new snow per hour) and type: drizzle, rain, snow, freezing rain or thunderstorm.
+- The summary leads with the most serious of these, so heavy rain reads differently from drizzle at the same chance.
+- A point inside a tunnel is read at the nearer tunnel mouth, so the mountain above is not mistaken for the road.
 
-> **How it works:** A 2-hour route departing at 2 PM → the midpoint gets weather for 3 PM, the endpoint for 4 PM. Each sampled point gets its own time-shifted forecast from Open-Meteo. A point inside a tunnel is read at the nearer tunnel mouth, so the mountain above is not mistaken for the road.
+### Snow and ice on the road
 
-<div align="right">
+The app warns of what may already be on the road, even when nothing is falling:
 
-[![Back to Top][back-to-top]](#routecast)
+- **Ice possible:** the ground is at or below 0 °C and there was rain or snow in the 12 hours before.
+- **Snow may be lying:** at least 1 cm of snow is forecast on ground no warmer than 3 °C.
 
-</div>
+> These are estimates from forecast data, not road reports. They cannot know whether a road has been ploughed or salted, and short stretches between sampled points can be missed. No warning does not mean the road is safe.
 
-### `2` Multi-Route Comparison
+### Comparing routes
 
-Up to **3 driving alternatives** are fetched from Mapbox Directions, each with **independent weather data**. The selected route is colour-coded; alternatives appear as grey clickable lines.
+Up to three driving routes, each with its own forecast, marked **Fastest**, **Shortest** or **Alternative**. Tap a card or a grey line on the map to switch. A route with clearly milder weather, or the same kind at a lower chance, is tagged **Best weather**.
 
-> **Tip:** Click any grey route on the map to switch to it and see its weather overlay instantly.
+### When to leave
 
-<div align="right">
+Leave now, in 1 or 3 hours, or pick a date and time within the next 7 days. **Best time to leave** compares the following 12 hours and suggests a clearly better departure: milder weather first, then a lower chance. Tap an hour to search for it.
 
-[![Back to Top][back-to-top]](#routecast)
+### On the map
 
-</div>
+Labels mark the start, the finish and the points where conditions change. Tap or hover the route for the chance, conditions, temperature and arrival time anywhere else.
 
-When one route has clearly milder weather than the others, or the same kind at a lower chance, it is tagged **Best weather**.
+### Search and sharing
 
-#### Snow and ice on the road
-
-The app also warns of what may already be on the road, even when nothing is falling: **Snow may be lying** when at least 1 cm of snow is forecast to be on ground no warmer than 3 °C, and **Ice possible** when the ground is at or below 0 °C and there was rain or snow in the 12 hours before. Both count when tagging **Best weather** and suggesting departure times. These are estimates from forecast data, not road reports: they cannot know whether a road has been ploughed or salted.
-
-### `3` Colour-Coded Route Overlay
-
-The selected route is cut into slices of equal driving time (one per 10 minutes, between 8 and 48 per route) and each is coloured by the chance of rain when you pass. The same slices make up the timeline bar on each route card.
-
-Each point also carries the expected amount (mm of rain or cm of new snow per hour) and type: drizzle, rain, snow, freezing rain or thunderstorm. The summary leads with the most serious of these, so heavy rain reads differently from drizzle at the same chance. Colours are based on chance alone.
-
-### `4` Weather Labels
-
-Labels mark the start, the finish and the points where the rain band changes, with chance of rain, temperature and time. Tap or hover the route for details anywhere else.
-
-### `5` Departure Time Picker
-
-Leave now, in 1 or 3 hours, or pick a date and time within the next 7 days.
-
-**Best time to leave** compares the selected route across the following 12 hours and suggests a clearly better one: milder weather first (snow counts for more than ordinary rain, and heavy rain or a thunderstorm for more again), then a lower chance of rain. Tap an hour to search for it.
-
-<div align="right">
-
-[![Back to Top][back-to-top]](#routecast)
-
-</div>
-
-### `6` Hover Detail Tooltip
-
-Mouse over **any segment** of the selected route to see a floating popup with:
-
-- Exact rain probability (%)
-- Colour-coded dot
-- Arrival time at that point
-
-<div align="right">
-
-[![Back to Top][back-to-top]](#routecast)
-
-</div>
-
-### `7` Live Geocoding Search
-
-Type-ahead search powered by the **Mapbox Search Box API**, debounced at 350ms. Supports towns, addresses and points of interest, with matching towns listed first, also when you add the region or country.
-
-<div align="right">
-
-[![Back to Top][back-to-top]](#routecast)
-
-</div>
-
-### Shareable Trip Links
-
-**Share trip** sends a link with the start, destination and departure time. Places travel as Mapbox IDs and are looked up again when the link is opened. A trip that starts at your location includes your exact coordinates.
-
-### `8` GPS Auto-Centre
-
-On load, the map requests your browser's geolocation and **flies to your position** at a comfortable zoom level. No more staring at a world map.
-
-> **Note:** Requires Location Services enabled in your OS settings and browser permission granted.
+- Search for towns, addresses and places, powered by the Mapbox Search Box API. Matching towns are listed first, also when you add the region or country.
+- **Use my location** and **Swap** fill the fields faster.
+- **Share trip** sends a link with the start, destination and departure time. A trip that starts at your location includes your exact coordinates.
+- On phones the panel is a bottom sheet that can be collapsed.
 
 <div align="right">
 
@@ -180,7 +109,7 @@ On load, the map requests your browser's geolocation and **flies to your positio
 
 ## Weather Colour Scale
 
-| Hex | Chance of rain | Meaning |
+| Hex | Chance of rain or snow | Verdict |
 |:---:|:---:|:---|
 | `#E3F2FD` | 0–20% | Mostly dry |
 | `#90CAF9` | 21–45% | Some chance of rain |
@@ -194,32 +123,26 @@ On load, the map requests your browser's geolocation and **flies to your positio
 
 </div>
 
-## Tech Stack
+## How It Works
 
-| Technology | Purpose |
-|:---|:---|
-| **Angular 21** | Framework — standalone components, signals |
-| **Taiga UI 5** | UI components and dark theme |
-| **Mapbox GL JS v3** | Map rendering (dark-v11 style) |
-| **Mapbox Directions v5** | Routing with alternatives |
-| **Mapbox Search Box** | Place and address search |
-| **Open-Meteo** | Weather forecasts (free, no key, CORS-friendly) |
-| **RxJS** | Async data flow + reactive geocoding |
-| **SCSS** | Styling with Taiga UI CSS variables |
-
-<details>
-<summary><kbd>Why Open-Meteo over Tomorrow.io?</kbd></summary>
-
-<br/>
-
-Tomorrow.io doesn't support browser CORS. Since this is a **frontend-only prototype** (no backend proxy), Open-Meteo is the perfect fit:
-
-- Free, no API key required
-- CORS-enabled for browser requests
-- Provides hourly `precipitation_probability`
-
-
-</details>
+```
+  Start, destination, departure time
+                  │
+                  ▼
+  Mapbox Directions ── up to 3 routes with step timings
+                  │
+                  ▼
+  Cut each route into equal-time slices
+                  │
+                  ▼
+  Open-Meteo ── one request per route, all points at once
+                  │
+                  ▼
+  Match each point to the hour you pass it
+                  │
+                  ▼
+  Coloured route, warnings, route cards, best time to leave
+```
 
 <div align="right">
 
@@ -227,45 +150,18 @@ Tomorrow.io doesn't support browser CORS. Since this is a **frontend-only protot
 
 </div>
 
-## How It Works
+## Tech Stack
 
-```
-  User input: origin, destination, departure time
-                        │
-                        ▼
-  ┌─────────────────────────────────────────────┐
-  │  Mapbox Directions API (alternatives=true)  │
-  │  Returns up to 3 routes with step geometry  │
-  └─────────────────────┬───────────────────────┘
-                        │
-            ┌───────────┼───────────┐
-            │           │           │
-         Route 1     Route 2     Route 3
-            │           │           │
-            ▼           ▼           ▼
-  ┌─────────────────────────────────────────────┐
-  │  Sample a point every ~10 min of driving    │
-  │  Each waypoint = coordinate + ETA           │
-  │  (departure + cumulative step duration)     │
-  └─────────────────────┬───────────────────────┘
-                        │
-                        ▼
-  ┌─────────────────────────────────────────────┐
-  │  Open-Meteo API (1 call/route, all points)  │
-  │  Returns precipitation_probability / hour   │
-  │  Matched to closest hour of waypoint's ETA  │
-  └─────────────────────┬───────────────────────┘
-                        │
-                        ▼
-  ┌─────────────────────────────────────────────┐
-  │  Map renders:                               │
-  │   • Selected route → colour-coded segments  │
-  │   • Other routes → grey clickable lines     │
-  │   • 10 weather labels with rain % + ETA     │
-  │   • Origin / destination markers            │
-  │   • Hover tooltips with rain % + time       │
-  └─────────────────────────────────────────────┘
-```
+| Technology | Purpose |
+|:---|:---|
+| **Angular 21** | Standalone components and signals |
+| **Taiga UI 5** | UI components and dark theme |
+| **Mapbox GL JS v3** | Map rendering |
+| **Mapbox Directions and Search Box** | Routes and place search |
+| **Open-Meteo** | Forecasts, no API key |
+| **Vitest** | Unit tests |
+
+There is no backend: the browser calls these services directly.
 
 <div align="right">
 
@@ -275,27 +171,29 @@ Tomorrow.io doesn't support browser CORS. Since this is a **frontend-only protot
 
 ## Getting Started
 
-> **Prerequisites:** Node.js 18+ and a browser with Geolocation API support.
+**Prerequisites:** Node.js 20.19+, 22.12+ or 24+, npm, and a free Mapbox account.
 
 ```bash
-# Clone the repository
-git clone <repo-url>
-cd routecast
-
-# Install dependencies
+git clone https://github.com/SarathCVjn/RouteCast.git
+cd RouteCast
 npm install
-
-# Start the dev server
 npx ng serve --port 4300
 ```
 
-The committed Mapbox token only works on the live site. For local work, create your own token restricted to `http://localhost:4300`, then run this once in the browser console on that page and reload:
+The committed Mapbox token only works on the live site, so search and directions are refused locally until you add your own. In Mapbox, create a public token restricted to `http://localhost:4300`. Then open **http://localhost:4300**, run this once in the browser console and reload:
 
 ```js
 localStorage.setItem('mapboxToken', 'pk.your-token')
 ```
 
-Open **http://localhost:4300** — allow location access when prompted.
+Keep your token out of the repository.
+
+| Command | Does |
+|:---|:---|
+| `npm test -- --watch=false` | Runs the unit tests once |
+| `npm run build` | Production build |
+
+Pull requests are tested and built by GitHub Actions. A push to `main` also deploys to GitHub Pages.
 
 <div align="right">
 
@@ -306,31 +204,23 @@ Open **http://localhost:4300** — allow location access when prompted.
 ## Project Structure
 
 ```
-routecast/src/app/
-├── app.ts                          Root component — full-screen map with overlay panels
-├── app.config.ts                   Providers: Router, HttpClient, Taiga UI
-├── app.routes.ts                   Single-page app (no routes)
-│
+src/app/
 ├── components/
-│   ├── search-panel/
-│   │   ├── search-panel.ts         Search inputs, departure picker, route cards, orchestration
-│   │   ├── search-panel.html       Taiga UI combo boxes, date/time inputs, route cards
-│   │   └── search-panel.scss       Side panel (bottom sheet on phones)
-│   │
-│   └── weather-legend/
-│       ├── weather-legend.ts       Static colour legend component
-│       ├── weather-legend.html
-│       └── weather-legend.scss
-│
-├── models/
-│   └── route.model.ts              Interfaces: RawRoute, RouteOption, WeatherSegment, MapboxStep
-│
+│   ├── search-panel/        Search, departure time, route cards, sharing
+│   ├── departure-outlook/   Best time to leave
+│   └── weather-legend/      Colour legend
 ├── services/
-│   ├── map.service.ts              Mapbox: map, geocoding, directions, rendering, labels, hover
-│   └── weather.service.ts          Open-Meteo: rain probability per waypoint at ETA
-│
-└── environments/
-    └── environment.ts              Mapbox public token (URL-restricted)
+│   ├── map.service.ts       Map, place search, directions, labels, popups
+│   └── weather.service.ts   Forecasts for each point at its arrival time
+├── utils/
+│   ├── route-timeline.ts    Equal-time slices and where each is sampled
+│   ├── precipitation.ts     Rain and snow types, amounts, severity
+│   ├── road-condition.ts    Ice and lying snow, trip ranking
+│   ├── departure-outlook.ts Better departure and best route
+│   ├── place-search.ts      Search result ordering
+│   ├── trip-link.ts         Shareable links
+│   └── mapbox-token.ts      Local developer token
+└── models/                  Rain colour bands and shared types
 ```
 
 <div align="right">
@@ -339,14 +229,19 @@ routecast/src/app/
 
 </div>
 
-## External APIs
+## Costs and Limits
 
-| API | Purpose | Auth | CORS |
-|:---|:---|:---:|:---:|
-| Mapbox GL JS + Tiles | Map rendering | Public token | ✅ |
-| Mapbox Search Box | Place and address search | Public token | ✅ |
-| Mapbox Directions v5 | Driving routes + step geometry | Public token | ✅ |
-| Open-Meteo Forecast | Hourly precipitation probability | None | ✅ |
+| Service | Free allowance | Then |
+|:---|:---|:---|
+| Mapbox Search Box | 500 sessions a month (a two-place trip uses about 2) | $3 per 1,000 |
+| Mapbox Directions | 100,000 requests a month | $2 per 1,000 |
+| Mapbox map loads | 50,000 a month | $5 per 1,000 |
+| Open-Meteo | 600 calls a minute, 10,000 a day, for non-commercial use | — |
+
+Prices as of December 2026; check [Mapbox pricing](https://www.mapbox.com/pricing).
+
+- **Mapbox has no spending cap.** Set usage notifications in your account; they email you but do not stop the service.
+- **The token in the site is public.** Restrict it to your site's address. That stops other websites reusing it, not a script that fakes the address.
 
 <div align="right">
 
@@ -356,25 +251,12 @@ routecast/src/app/
 
 ## Roadmap
 
-| Phase | Status | Description |
-|:---|:---:|:---|
-| Frontend prototype | ✅ Current | Browser-only app with all weather + routing features |
-| NestJS backend | 🔜 Next | Secure API keys, caching, Tomorrow.io integration |
-| Capacitor packaging | ⏳ Planned | iOS + Android native apps |
-| Additional layers | 💡 Future | Temperature, wind, snow overlays |
-| Turn-by-turn nav | 💡 Future | Live navigation with weather updates |
-| User accounts | 💡 Future | Saved routes, preferences, history |
-
-### Future Architecture
-
-```
-Angular App  ──►  NestJS BFF  ──►  Mapbox APIs
-                      │
-                      ├──►  Tomorrow.io (richer weather data)
-                      └──►  Firebase / Supabase (user data)
-
-Angular App  ──►  Capacitor  ──►  iOS / Android
-```
+| Idea | Why |
+|:---|:---|
+| Small backend | Keep tokens private and limit usage |
+| Mobile apps | Capacitor packaging for iOS and Android |
+| More layers | Wind and temperature |
+| Saved trips | Come back to regular journeys |
 
 <div align="right">
 
@@ -385,11 +267,6 @@ Angular App  ──►  Capacitor  ──►  iOS / Android
 ---
 
 <div align="center">
-
-**Current Status:** Frontend-only prototype. All API calls are made directly from the browser.<br/>
-API keys are embedded in the source for development convenience.
-
----
 
 MIT License · Copyright © 2025
 
@@ -404,6 +281,6 @@ MIT License · Copyright © 2025
 [mapbox-url]: https://docs.mapbox.com/mapbox-gl-js/
 [license-shield]: https://img.shields.io/badge/License-MIT-yellow?style=flat-square
 [license-url]: #
-[node-shield]: https://img.shields.io/badge/Node.js-18+-339933?style=flat-square&logo=node.js&logoColor=white
+[node-shield]: https://img.shields.io/badge/Node.js-20.19+-339933?style=flat-square&logo=node.js&logoColor=white
 [node-url]: https://nodejs.org
 [back-to-top]: https://img.shields.io/badge/-Back_to_Top-151515?style=flat-square
