@@ -11,7 +11,7 @@ An intelligent navigation app that overlays real-time, time-accurate weather for
 directly onto your driving route — colour-coded by rain probability at the exact time you'd pass through.
 
 [![Angular][angular-shield]][angular-url]
-[![Ionic][ionic-shield]][ionic-url]
+[![Taiga UI][taiga-shield]][taiga-url]
 [![Mapbox][mapbox-shield]][mapbox-url]
 [![License][license-shield]][license-url]
 [![Node][node-shield]][node-url]
@@ -112,34 +112,15 @@ Up to **3 driving alternatives** are fetched from Mapbox Directions, each with *
 
 ### `3` Colour-Coded Route Overlay
 
-Each step of the selected route is individually coloured based on its nearest weather segment's rain probability. Uses Mapbox's data-driven `['get', 'color']` expression for per-feature styling.
+The selected route is cut into slices of equal driving time (about one per 15 minutes) and each is coloured by the chance of rain when you pass. The same slices make up the timeline bar on each route card.
 
-> **Visual:** Like Google Maps traffic view — but for weather. Green means clear, red means bring an umbrella.
+### `4` Weather Labels
 
-<div align="right">
-
-[![Back to Top][back-to-top]](#routecast)
-
-</div>
-
-### `4` 10-Point Weather Labels
-
-The route is divided into **10 equal time segments** (at 5%, 15%, 25% … 95% of total duration). Each label shows:
-
-- Rain probability (%) in the segment's colour
-- ETA at that point
-
-Labels are persistent HTML markers that stay visible at all zoom levels — no hover required.
-
-<div align="right">
-
-[![Back to Top][back-to-top]](#routecast)
-
-</div>
+Labels mark the start, the finish and the points where the rain band changes, with chance of rain, temperature and time. Tap or hover the route for details anywhere else.
 
 ### `5` Departure Time Picker
 
-Change the departure **date and time** and the entire weather overlay recalculates. Planning a morning vs. evening drive? See how the rain shifts across your route.
+Leave now, in 1 or 3 hours, or pick a date and time within the next 7 days.
 
 <div align="right">
 
@@ -185,14 +166,13 @@ On load, the map requests your browser's geolocation and **flies to your positio
 
 ## Weather Colour Scale
 
-| Colour | Hex | Range | Meaning |
-|:---:|:---:|:---:|:---|
-| 🟢 | `#4CAF50` | 0–10% | Clear skies |
-| 🟢 | `#8BC34A` | 10–25% | Mostly dry |
-| 🟡 | `#FFC107` | 25–45% | Chance of rain |
-| 🟠 | `#FF9800` | 45–65% | Rain likely |
-| 🔴 | `#F44336` | 65–80% | Heavy rain expected |
-| 🔵 | `#1565C0` | 80%+ | Downpour |
+| Hex | Chance of rain | Meaning |
+|:---:|:---:|:---|
+| `#E3F2FD` | 0–20% | Mostly dry |
+| `#90CAF9` | 21–45% | Some chance of rain |
+| `#3D9BF0` | 46–70% | Rain likely |
+| `#2155D9` | 71%+ | High chance of rain |
+| `#757575` | — | No forecast available |
 
 <div align="right">
 
@@ -205,13 +185,13 @@ On load, the map requests your browser's geolocation and **flies to your positio
 | Technology | Purpose |
 |:---|:---|
 | **Angular 21** | Framework — standalone components, signals |
-| **Ionic 8** | UI components (`@ionic/angular/standalone`) |
+| **Taiga UI 5** | UI components and dark theme |
 | **Mapbox GL JS v3** | Map rendering (dark-v11 style) |
 | **Mapbox Directions v5** | Routing with alternatives |
 | **Mapbox Geocoding v5** | Address search autocomplete |
 | **Open-Meteo** | Weather forecasts (free, no key, CORS-friendly) |
 | **RxJS** | Async data flow + reactive geocoding |
-| **SCSS** | Styling with Ionic CSS variables |
+| **SCSS** | Styling with Taiga UI CSS variables |
 
 <details>
 <summary><kbd>Why Open-Meteo over Tomorrow.io?</kbd></summary>
@@ -309,14 +289,14 @@ Open **http://localhost:4300** — allow location access when prompted.
 ```
 routecast/src/app/
 ├── app.ts                          Root component — full-screen map with overlay panels
-├── app.config.ts                   Providers: Router, HttpClient, Ionic
+├── app.config.ts                   Providers: Router, HttpClient, Taiga UI
 ├── app.routes.ts                   Single-page app (no routes)
 │
 ├── components/
 │   ├── search-panel/
 │   │   ├── search-panel.ts         Search inputs, departure picker, route cards, orchestration
-│   │   ├── search-panel.html       Ionic card with geocoding autocomplete + route cards
-│   │   └── search-panel.scss       Dark glassmorphism panel styles
+│   │   ├── search-panel.html       Taiga UI combo boxes, date/time inputs, route cards
+│   │   └── search-panel.scss       Side panel (bottom sheet on phones)
 │   │
 │   └── weather-legend/
 │       ├── weather-legend.ts       Static colour legend component
@@ -399,8 +379,8 @@ MIT License · Copyright © 2025
 <!-- Shield Links -->
 [angular-shield]: https://img.shields.io/badge/Angular-21-DD0031?style=flat-square&logo=angular&logoColor=white
 [angular-url]: https://angular.dev
-[ionic-shield]: https://img.shields.io/badge/Ionic-8-3880FF?style=flat-square&logo=ionic&logoColor=white
-[ionic-url]: https://ionicframework.com
+[taiga-shield]: https://img.shields.io/badge/Taiga_UI-5-FF7043?style=flat-square
+[taiga-url]: https://taiga-ui.dev
 [mapbox-shield]: https://img.shields.io/badge/Mapbox_GL-v3-000000?style=flat-square&logo=mapbox&logoColor=white
 [mapbox-url]: https://docs.mapbox.com/mapbox-gl-js/
 [license-shield]: https://img.shields.io/badge/License-MIT-yellow?style=flat-square

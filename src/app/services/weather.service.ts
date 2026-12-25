@@ -2,71 +2,80 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, forkJoin, of } from 'rxjs';
 import { map, catchError } from 'rxjs/operators';
+import { rainColor } from '../models/rain-scale';
 import { WeatherSegment } from '../models/route.model';
+import { RouteSlice } from '../utils/route-timeline';
 
-interface WaypointInput {
-  coordinates: [number, number];
-  arrivalTime: Date;
+/** Days of hourly data requested. One more than the date picker offers, as a time zone margin. */
+const FORECAST_DAYS = 8;
+
+interface Forecast {
+  rain: number | null;
+  temp: number | null;
+  failed?: boolean;
 }
+
+const NO_FORECAST: Forecast = { rain: null, temp: null };
 
 @Injectable({ providedIn: 'root' })
 export class WeatherService {
   private http = inject(HttpClient);
 
-  getWeatherAlongRoute(waypoints: WaypointInput[]): Observable<WeatherSegment[]> {
-    if (waypoints.length === 0) return of([]);
+  getWeatherAlongRoute(slices: RouteSlice[], departure: Date): Observable<WeatherSegment[]> {
+    if (slices.length === 0) return of([]);
 
-    const requests = waypoints.map((wp) =>
-      this.getWeatherAtPoint(wp.coordinates[1], wp.coordinates[0], wp.arrivalTime)
+    const requests = slices.map((slice) =>
+      this.getWeatherAtPoint(
+        slice.midpoint[1],
+        slice.midpoint[0],
+        new Date(departure.getTime() + slice.midSec * 1000),
+      ),
     );
 
     return forkJoin(requests).pipe(
       map((results) =>
-        waypoints.map((wp, i) => ({
-          coordinates: wp.coordinates,
+        slices.map((slice, i) => ({
+          line: slice.line,
+          coordinates: slice.midpoint,
+          startSec: slice.startSec,
           rainProbability: results[i].rain,
           temperature: results[i].temp,
-          color: this.getRainColor(results[i].rain),
-        }))
-      )
+          failed: results[i].failed ?? false,
+          color: rainColor(results[i].rain),
+        })),
+      ),
     );
   }
 
-  private getWeatherAtPoint(lat: number, lon: number, targetTime: Date): Observable<{ rain: number; temp: number }> {
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&hourly=precipitation_probability,temperature_2m&timezone=auto&forecast_days=7`;
+  private getWeatherAtPoint(lat: number, lon: number, targetTime: Date): Observable<Forecast> {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&hourly=precipitation_probability,temperature_2m&timeformat=unixtime&forecast_days=${FORECAST_DAYS}`;
 
     return this.http.get<any>(url).pipe(
       map((response) => {
-        const times: string[] = response.hourly.time;
-        const probs: number[] = response.hourly.precipitation_probability;
-        const temps: number[] = response.hourly.temperature_2m;
+        const times: number[] = response.hourly.time; // Unix seconds
+        const probs: (number | null)[] = response.hourly.precipitation_probability;
+        const temps: (number | null)[] = response.hourly.temperature_2m;
         const targetMs = targetTime.getTime();
 
         let closestIndex = 0;
         let minDiff = Infinity;
         times.forEach((t, i) => {
-          const diff = Math.abs(new Date(t).getTime() - targetMs);
+          const diff = Math.abs(t * 1000 - targetMs);
           if (diff < minDiff) {
             minDiff = diff;
             closestIndex = i;
           }
         });
 
+        // Outside the forecast range: don't substitute the first or last hour
+        if (minDiff > 60 * 60 * 1000) return NO_FORECAST;
+
         return {
-          rain: probs[closestIndex] ?? 0,
-          temp: temps[closestIndex] ?? 0,
+          rain: probs[closestIndex] ?? null,
+          temp: temps[closestIndex] ?? null,
         };
       }),
-      catchError(() => of({ rain: 0, temp: 0 }))
+      catchError(() => of({ ...NO_FORECAST, failed: true }))
     );
-  }
-
-  getRainColor(probability: number): string {
-    if (probability <= 10) return '#4CAF50'; // green
-    if (probability <= 25) return '#8BC34A'; // light green
-    if (probability <= 45) return '#FFC107'; // amber
-    if (probability <= 65) return '#FF9800'; // orange
-    if (probability <= 80) return '#F44336'; // red
-    return '#1565C0';                        // heavy rain blue
   }
 }
