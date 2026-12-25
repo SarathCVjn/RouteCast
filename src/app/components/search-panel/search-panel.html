@@ -92,10 +92,23 @@
     </button>
     } @else if (searched(); as trip) {
       <button type="button" class="trip" (click)="editing.set(true)">
-        <span class="trip-places">{{ trip.from.split(',')[0] }} → {{ trip.to.split(',')[0] }}</span>
+        <span class="trip-places">{{ trip.from.place_name.split(',')[0] }} → {{ trip.to.place_name.split(',')[0] }}</span>
         <span class="muted">{{ formatDay(trip.departure) }} {{ formatTime(trip.departure) }}</span>
         <span class="trip-edit">Edit</span>
       </button>
+      <button tuiButton type="button" appearance="secondary" size="s" iconStart="@tui.share-2" (click)="shareTrip()">
+        Share trip
+      </button>
+      @if (sharesMyLocation()) {
+        <p class="hint">The link includes your exact starting location.</p>
+      }
+      <p class="hint" role="status">{{ notice() }}</p>
+      @if (manualLink(); as link) {
+        <label class="hint">
+          Copy this link
+          <input class="link" readonly [value]="link" (focus)="$any($event.target).select()" />
+        </label>
+      }
     }
 
     @if (error()) {

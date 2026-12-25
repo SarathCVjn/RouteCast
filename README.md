@@ -148,13 +148,17 @@ Mouse over **any segment** of the selected route to see a floating popup with:
 
 ### `7` Live Geocoding Search
 
-Type-ahead address search powered by **Mapbox Geocoding API v5**. Debounced at 350ms with `distinctUntilChanged` for efficient API usage. Supports places, addresses, and POIs.
+Type-ahead search powered by the **Mapbox Search Box API**, debounced at 350ms. Supports towns, addresses and points of interest, with matching towns listed first.
 
 <div align="right">
 
 [![Back to Top][back-to-top]](#routecast)
 
 </div>
+
+### Shareable Trip Links
+
+**Share trip** sends a link with the start, destination and departure time. Places travel as Mapbox IDs and are looked up again when the link is opened. A trip that starts at your location includes your exact coordinates.
 
 ### `8` GPS Auto-Centre
 
@@ -192,7 +196,7 @@ On load, the map requests your browser's geolocation and **flies to your positio
 | **Taiga UI 5** | UI components and dark theme |
 | **Mapbox GL JS v3** | Map rendering (dark-v11 style) |
 | **Mapbox Directions v5** | Routing with alternatives |
-| **Mapbox Geocoding v5** | Address search autocomplete |
+| **Mapbox Search Box** | Place and address search |
 | **Open-Meteo** | Weather forecasts (free, no key, CORS-friendly) |
 | **RxJS** | Async data flow + reactive geocoding |
 | **SCSS** | Styling with Taiga UI CSS variables |
@@ -329,7 +333,7 @@ routecast/src/app/
 | API | Purpose | Auth | CORS |
 |:---|:---|:---:|:---:|
 | Mapbox GL JS + Tiles | Map rendering | Public token | ✅ |
-| Mapbox Geocoding v5 | Address autocomplete | Public token | ✅ |
+| Mapbox Search Box | Place and address search | Public token | ✅ |
 | Mapbox Directions v5 | Driving routes + step geometry | Public token | ✅ |
 | Open-Meteo Forecast | Hourly precipitation probability | None | ✅ |
 

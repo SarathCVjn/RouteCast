@@ -1,16 +1,20 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, Subject } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { Observable, Subject, of } from 'rxjs';
+import { map, tap } from 'rxjs/operators';
 import mapboxgl from 'mapbox-gl';
 import { NO_DATA_COLOR } from '../models/rain-scale';
+import { SearchBoxSuggestion, toSuggestions } from '../utils/place-search';
 import { environment } from '../../environments/environment';
 import { GeocodeSuggestion, RawRoute, RouteOption } from '../models/route.model';
+
+const SEARCH_URL = 'https://api.mapbox.com/search/searchbox/v1';
 
 @Injectable({ providedIn: 'root' })
 export class MapService {
   private http = inject(HttpClient);
   private map: mapboxgl.Map | null = null;
+  private positions = new Map<string, [number, number]>();
   private originMarker: mapboxgl.Marker | null = null;
   private destinationMarker: mapboxgl.Marker | null = null;
   private hoverPopup: mapboxgl.Popup | null = null;
@@ -48,6 +52,8 @@ export class MapService {
     if (!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        // A shared trip can be on screen before the position arrives
+        if (this.map!.getSource('route-selected')) return;
         this.map!.flyTo({
           center: [pos.coords.longitude, pos.coords.latitude],
           zoom: 10,
@@ -59,17 +65,33 @@ export class MapService {
     );
   }
 
-  geocode(query: string): Observable<GeocodeSuggestion[]> {
-    const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?access_token=${environment.mapboxToken}&limit=5&types=place,address,poi`;
-    return this.http.get<any>(url).pipe(
-      map((res) =>
-        res.features.map((f: any) => ({
-          id: f.id,
-          place_name: f.place_name,
-          center: f.center as [number, number],
-        }))
-      )
-    );
+  suggest(query: string, session: string): Observable<GeocodeSuggestion[]> {
+    return this.http
+      .get<{ suggestions: SearchBoxSuggestion[] }>(`${SEARCH_URL}/suggest`, {
+        params: {
+          q: query,
+          session_token: session,
+          access_token: environment.mapboxToken,
+          types: 'place,address,poi',
+          limit: 8,
+        },
+      })
+      .pipe(map((res) => toSuggestions(res.suggestions, query, session)));
+  }
+
+  /** Where a chosen place is. Suggestions come without coordinates. */
+  locate(place: GeocodeSuggestion): Observable<[number, number]> {
+    const known = place.center ?? this.positions.get(place.id);
+    if (known) return of(known);
+
+    return this.http
+      .get<any>(`${SEARCH_URL}/retrieve/${encodeURIComponent(place.id)}`, {
+        params: { session_token: place.session, access_token: environment.mapboxToken },
+      })
+      .pipe(
+        map((res) => res.features[0].geometry.coordinates as [number, number]),
+        tap((position) => this.positions.set(place.id, position)),
+      );
   }
 
   getDirections(origin: [number, number], destination: [number, number]): Observable<RawRoute[]> {

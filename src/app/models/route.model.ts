@@ -4,7 +4,10 @@ import type { Condition } from '../utils/precipitation';
 export interface GeocodeSuggestion {
   id: string;
   place_name: string;
-  center: [number, number]; // [longitude, latitude]
+  /** Search session the suggestion came from, needed to look up its position. */
+  session: string;
+  /** [longitude, latitude]; only known up front for your own location. */
+  center?: [number, number];
 }
 
 export interface WeatherSegment {
