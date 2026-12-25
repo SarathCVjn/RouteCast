@@ -1,11 +1,14 @@
 import { Condition, hazardLevel } from './precipitation';
 
-export interface DepartureOption {
-  departure: Date;
+export interface TripWeather {
   /** Highest chance of rain met on the way; null if any stretch has no forecast. */
   peak: number | null;
   /** Most serious condition likely enough to plan around. */
   worst: Condition | null;
+}
+
+export interface DepartureOption extends TripWeather {
+  departure: Date;
 }
 
 export interface DepartureAdvice {
@@ -43,4 +46,22 @@ export function departureAdvice(
     milder,
     alwaysDry: known.every((o) => o.peak <= dryLimit && o.worst === null),
   };
+}
+
+const CLEARLY_BETTER_ROUTE = 5;
+
+/**
+ * Which of several routes has clearly the best weather, ranked like departures: seriousness first,
+ * then chance. Returns null if none stands out or any forecast is incomplete.
+ */
+export function bestWeatherIndex(routes: (TripWeather | undefined)[]): number | null {
+  if (routes.length < 2 || routes.some((r) => !r || r.peak === null)) return null;
+
+  const ranked = (routes as (TripWeather & { peak: number })[])
+    .map((r, index) => ({ index, level: hazardLevel(r.worst), peak: r.peak }))
+    .sort((a, b) => a.level - b.level || a.peak - b.peak);
+  const [best, next] = ranked;
+
+  const clear = best.level < next.level || next.peak - best.peak >= CLEARLY_BETTER_ROUTE;
+  return clear ? best.index : null;
 }

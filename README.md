@@ -110,6 +110,8 @@ Up to **3 driving alternatives** are fetched from Mapbox Directions, each with *
 
 </div>
 
+When one route has clearly milder weather than the others, or the same kind at a lower chance, it is tagged **Best weather**.
+
 ### `3` Colour-Coded Route Overlay
 
 The selected route is cut into slices of equal driving time (about one per 15 minutes) and each is coloured by the chance of rain when you pass. The same slices make up the timeline bar on each route card.

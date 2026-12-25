@@ -13,6 +13,7 @@ import { MapService } from '../../services/map.service';
 import { WeatherService } from '../../services/weather.service';
 import { GeocodeSuggestion, RawRoute, RouteOption, WeatherSegment } from '../../models/route.model';
 import { rainBand } from '../../models/rain-scale';
+import { bestWeatherIndex } from '../../utils/departure-outlook';
 import { sliceRoute } from '../../utils/route-timeline';
 import { newSessionId } from '../../utils/place-search';
 import { MY_LOCATION_ID, SharedTrip, buildTripLink, parseTripLink } from '../../utils/trip-link';
@@ -106,14 +107,12 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
       : "Some of the forecast couldn't load. Grey stretches have no data.";
   });
 
-  /** The route with a clearly lower peak than every other, if there is one. */
-  driestIndex = computed(() => {
+  /** The route with clearly the best weather, if there is one. */
+  bestWeather = computed(() => {
     const routes = this.routeOptions();
-    if (routes.length < 2 || routes.some((r) => r.weatherSegments.some((s) => s.rainProbability === null))) {
-      return null;
-    }
-    const [best, next] = [...routes].sort((a, b) => a.peakRain! - b.peakRain!);
-    return next.peakRain! - best.peakRain! >= 5 ? best.index : null;
+    // The first outlook entry is the searched departure
+    const index = bestWeatherIndex(routes.map((r) => r.outlook[0]));
+    return index === null ? null : routes[index].index;
   });
 
   readonly placeName = (place: GeocodeSuggestion | string): string =>
