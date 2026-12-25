@@ -161,6 +161,12 @@
       </button>
     }
 
+    @if (selectedRoute(); as route) {
+      @if (route.outlook.length > 0) {
+        <app-departure-outlook [options]="route.outlook" (choose)="leaveAt($event)" />
+      }
+    }
+
     @if (routeOptions().length > 0) {
       <app-weather-legend />
     }
