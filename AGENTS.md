@@ -6,7 +6,7 @@ Frontend-only prototype: Angular 21 (standalone, signals) + Taiga UI 5 + Mapbox 
 
 - `npm start` — dev server (`ng serve`, port 4200; README recommends `--port 4300`)
 - `npm run build` — production build. Deploy builds with `--base-href /RouteCast/` (required for GitHub Pages).
-- Verification: **there is no working test runner or linter.** `npm test` (`ng test`) will fail — angular.json has no `test` target and no Karma/Jest deps. Use `npx tsc --noEmit -p tsconfig.app.json` or `npm run build` to check work. Schematics are configured with `skipTests: true`, so don't generate test files.
+- `npm test` — unit tests (Vitest via `@angular/build:unit-test`); add `-- --watch=false` for a single run, as CI does. Specs sit next to the code as `*.spec.ts`. There is no linter; also check work with `npm run build`.
 - Formatting: Prettier (`.prettierrc`: printWidth 100, single quotes; HTML uses the `angular` parser). No script wired — run `npx prettier --write <file>`.
 
 ## Architecture
