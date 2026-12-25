@@ -146,8 +146,8 @@
         <span class="route-top">
           <span class="badges">
             <span tuiBadge size="s">{{ routeLabel(route, routeOptions()) }}</span>
-            @if (driestIndex() === route.index) {
-              <span tuiBadge size="s" appearance="info">Driest</span>
+            @if (bestWeather() === route.index) {
+              <span tuiBadge size="s" appearance="info">Best weather</span>
             }
           </span>
           <span class="muted">

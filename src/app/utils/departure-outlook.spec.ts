@@ -1,4 +1,4 @@
-import { departureAdvice } from './departure-outlook';
+import { bestWeatherIndex, departureAdvice } from './departure-outlook';
 import { Condition } from './precipitation';
 
 const DRIZZLE = { label: 'Drizzle', severity: 1 };
@@ -56,5 +56,24 @@ describe('departureAdvice', () => {
     const outlook = [option(90, HEAVY_RAIN), option(50, HEAVY_RAIN, 1)];
 
     expect(departureAdvice(outlook, 20)).toMatchObject({ better: outlook[1], milder: false });
+  });
+});
+
+describe('bestWeatherIndex', () => {
+  const route = (peak: number | null, worst: Condition | null = null) => ({ peak, worst });
+
+  it('prefers milder weather even at a higher chance', () => {
+    expect(bestWeatherIndex([route(50, THUNDERSTORM), route(65, DRIZZLE)])).toBe(1);
+  });
+
+  it('separates equally serious routes by a clear difference in chance', () => {
+    expect(bestWeatherIndex([route(40), route(35), route(60)])).toBe(1);
+    expect(bestWeatherIndex([route(40), route(36)])).toBeNull();
+  });
+
+  it('picks nothing with one route or a missing forecast', () => {
+    expect(bestWeatherIndex([route(10)])).toBeNull();
+    expect(bestWeatherIndex([route(10), route(null)])).toBeNull();
+    expect(bestWeatherIndex([route(10), undefined])).toBeNull();
   });
 });
