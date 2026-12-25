@@ -90,7 +90,7 @@ The route lights up in colour: **green** where it's clear, **amber** where it mi
 
 Weather at each waypoint is fetched for the **exact time you'd arrive there** — not your departure time. The system calculates cumulative driving duration from Mapbox step data and offsets each forecast accordingly.
 
-> **How it works:** A 2-hour route departing at 2 PM → the midpoint gets weather for 3 PM, the endpoint for 4 PM. Each of the 12 sampled waypoints gets its own time-shifted forecast from Open-Meteo.
+> **How it works:** A 2-hour route departing at 2 PM → the midpoint gets weather for 3 PM, the endpoint for 4 PM. Each sampled point gets its own time-shifted forecast from Open-Meteo.
 
 <div align="right">
 
@@ -231,14 +231,14 @@ A Tomorrow.io key is stored in the environment file for future backend integrati
             │           │           │
             ▼           ▼           ▼
   ┌─────────────────────────────────────────────┐
-  │  Extract 12 waypoints per route             │
+  │  Sample a point every ~15 min of driving    │
   │  Each waypoint = coordinate + ETA           │
   │  (departure + cumulative step duration)     │
   └─────────────────────┬───────────────────────┘
                         │
                         ▼
   ┌─────────────────────────────────────────────┐
-  │  Open-Meteo API (parallel, 1 call/waypoint) │
+  │  Open-Meteo API (1 call/route, all points)  │
   │  Returns precipitation_probability / hour   │
   │  Matched to closest hour of waypoint's ETA  │
   └─────────────────────┬───────────────────────┘

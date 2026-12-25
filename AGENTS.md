@@ -13,7 +13,7 @@ Frontend-only prototype: Angular 21 (standalone, signals) + Taiga UI 5 + Mapbox 
 
 - Entrypoint: `src/main.ts` → standalone `App` (`src/app/app.ts`). Router (`app.routes.ts`) is intentionally empty (single-page).
 - `src/app/services/map.service.ts` — Mapbox: geocoding (debounced 350ms), directions (alternatives=true, up to 3 routes), route rendering, labels, hover tooltips.
-- `src/app/services/weather.service.ts` — Open-Meteo, one call per waypoint (parallel `forkJoin`), matched to nearest hour of each waypoint's ETA.
+- `src/app/services/weather.service.ts` — Open-Meteo, one call per route (comma-separated coordinates), each point matched to the nearest hour of its ETA.
 - Naming convention differs from Angular defaults: components are `app.ts` / `search-panel.ts` (no `.component.ts` suffix), services `*.service.ts`.
 - `models/rain-scale.ts` defines the rain colour bands used by the map, route cards and legend. The README table repeats them — keep it in sync.
 - `utils/route-timeline.ts` cuts routes into equal-time slices; weather sampling and line colouring both use it.
