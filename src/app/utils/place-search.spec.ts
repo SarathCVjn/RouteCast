@@ -17,6 +17,27 @@ describe('toSuggestions', () => {
     expect(found.map((s) => s.id)).toEqual(['Brighton', 'Brighton Cafe']);
   });
 
+  it('still finds the town when its region or country is typed too', () => {
+    const results = [
+      result('Geneva Business Centre', 'poi', 'Geneva, Switzerland'),
+      result('Geneva', 'place', 'Geneva, Illinois, United States'),
+      result('Geneva', 'place', 'Geneva, Switzerland'),
+    ];
+
+    const [first] = toSuggestions(results, 'geneva, switz', 's');
+
+    expect(first.place_name).toBe('Geneva, Switzerland');
+  });
+
+  it('does not move a town up for words it does not have', () => {
+    const results = [
+      result('York Road Garage', 'poi', 'Leeds, England'),
+      result('York', 'place', 'York, England'),
+    ];
+
+    expect(toSuggestions(results, 'york road', 's')[0].id).toBe('York Road Garage');
+  });
+
   it('keeps the order Mapbox gave otherwise', () => {
     const found = toSuggestions(
       [result('Gatwick Airport', 'poi'), result('Gatwick', 'address')],
@@ -40,7 +61,9 @@ describe('toSuggestions', () => {
     ).map((s) => s.place_name);
 
     expect(names).toEqual([
-      'Museum, High Street, Leeds', '1 High Street, Leeds', 'Nowhere',
+      'Museum, High Street, Leeds',
+      '1 High Street, Leeds',
+      'Nowhere',
       'Brighton, Brighton and Hove, England',
     ]);
   });

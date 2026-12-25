@@ -154,7 +154,7 @@ Mouse over **any segment** of the selected route to see a floating popup with:
 
 ### `7` Live Geocoding Search
 
-Type-ahead search powered by the **Mapbox Search Box API**, debounced at 350ms. Supports towns, addresses and points of interest, with matching towns listed first.
+Type-ahead search powered by the **Mapbox Search Box API**, debounced at 350ms. Supports towns, addresses and points of interest, with matching towns listed first, also when you add the region or country.
 
 <div align="right">
 

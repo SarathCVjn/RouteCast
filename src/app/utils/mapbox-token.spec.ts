@@ -10,6 +10,14 @@ describe('mapboxToken', () => {
     expect(mapboxToken('localhost', () => null)).toBe(environment.mapboxToken);
   });
 
+  it('copes with storage that cannot be read', () => {
+    vi.stubGlobal('localStorage', undefined);
+
+    expect(mapboxToken('localhost')).toBe(environment.mapboxToken);
+
+    vi.unstubAllGlobals();
+  });
+
   it('ignores anything saved on the live site', () => {
     expect(mapboxToken('sarathcvjn.github.io', () => 'mine')).toBe(environment.mapboxToken);
   });
