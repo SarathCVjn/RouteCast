@@ -2,7 +2,8 @@ import {
   Component, ElementRef, Injector, OnInit, OnDestroy, afterNextRender, computed, inject, signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { catchError, debounceTime, distinctUntilChanged, switchMap, of, map, Subject, forkJoin, Subscription } from 'rxjs';
+import { toObservable } from '@angular/core/rxjs-interop';
+import { catchError, debounceTime, distinctUntilChanged, filter, switchMap, take, of, map, Subject, forkJoin, Subscription } from 'rxjs';
 import { TuiDay, TuiTime } from '@taiga-ui/cdk/date-time';
 import { TuiButton, TuiCalendar, TuiIcon, TuiNotification, TuiTextfield } from '@taiga-ui/core';
 import {
@@ -14,6 +15,7 @@ import { GeocodeSuggestion, RawRoute, RouteOption, WeatherSegment } from '../../
 import { rainBand } from '../../models/rain-scale';
 import { sliceRoute } from '../../utils/route-timeline';
 import { newSessionId } from '../../utils/place-search';
+import { MY_LOCATION_ID, SharedTrip, buildTripLink, parseTripLink } from '../../utils/trip-link';
 import { DepartureOutlookComponent } from '../departure-outlook/departure-outlook';
 import { WeatherLegendComponent } from '../weather-legend/weather-legend';
 
@@ -79,7 +81,17 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
   locating = signal(false);
 
   /** What the loaded forecasts were fetched for. */
-  searched = signal<{ from: string; to: string; departure: Date } | null>(null);
+  searched = signal<{
+    from: GeocodeSuggestion;
+    to: GeocodeSuggestion;
+    departure: Date;
+  } | null>(null);
+
+  /** Something worth knowing that is not an error. */
+  notice = signal<string | null>(null);
+  /** The link, shown when it could not be shared or copied for you. */
+  manualLink = signal<string | null>(null);
+  sharesMyLocation = computed(() => this.searched()?.from.id === MY_LOCATION_ID);
 
   showForm = computed(() => this.editing() || this.routeOptions().length === 0);
   selectedRoute = computed(() => this.routeOptions()[this.selectedRouteIndex()] ?? null);
@@ -124,6 +136,9 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
     this.subs.add(
       this.mapService.routeClicked$.subscribe((index) => this.selectRoute(index))
     );
+
+    const linked = parseTripLink(window.location.search);
+    if (linked) this.openSharedTrip(linked);
   }
 
   ngOnDestroy(): void {
@@ -173,7 +188,7 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
       ({ coords }) => {
         this.locating.set(false);
         this.origin.set({
-          id: 'my-location',
+          id: MY_LOCATION_ID,
           place_name: 'My location',
           session: '',
           center: [coords.longitude, coords.latitude],
@@ -207,6 +222,8 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
 
     this.isLoading.set(true);
     this.error.set(null);
+    this.notice.set(null);
+    this.manualLink.set(null);
     this.routeOptions.set([]);
     this.mapService.clearRoute();
 
@@ -222,7 +239,7 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
         // Looking up a position ends a search session
         this.originSession = newSessionId();
         this.destinationSession = newSessionId();
-        this.searched.set({ from: origin.place_name, to: destination.place_name, departure });
+        this.searched.set({ from: origin, to: destination, departure });
         this.routeOptions.set(routes);
         this.selectedRouteIndex.set(0);
         this.editing.set(false);
@@ -234,6 +251,58 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
       },
       error: () => this.fail('Could not find a route. Check both places and try again.'),
     });
+  }
+
+  async shareTrip(): Promise<void> {
+    const trip = this.searched();
+    if (!trip) return;
+    const page = window.location.origin + window.location.pathname;
+    const url = buildTripLink(page, trip.from, trip.to, trip.departure);
+    this.notice.set(null);
+    this.manualLink.set(null);
+
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'RouteCast trip', url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        this.notice.set('Link copied.');
+      }
+    } catch (error) {
+      // Closing the share sheet is not a failure
+      if ((error as Error).name !== 'AbortError') this.manualLink.set(url);
+    }
+  }
+
+  private openSharedTrip({ from, to, departure }: SharedTrip): void {
+    this.origin.set(from);
+    this.destination.set(to);
+
+    const usable =
+      departure !== null &&
+      departure.getTime() > Date.now() &&
+      departure.getTime() <= this.endOfForecast();
+    if (usable) this.setDeparture(departure);
+
+    // So that a later search followed by a reload does not bring this trip back
+    window.history.replaceState(null, '', window.location.pathname);
+
+    toObservable(this.mapService.mapReady, { injector: this.injector })
+      .pipe(filter(Boolean), take(1))
+      .subscribe(() => {
+        this.searchRoute();
+        if (departure && !usable) {
+          this.notice.set(
+            'The shared departure time is past or too far ahead, so this shows leaving now.',
+          );
+        }
+      });
+  }
+
+  private setDeparture(departure: Date): void {
+    this.departureDate.set(TuiDay.fromLocalNativeDate(departure));
+    this.departureTime.set(new TuiTime(departure.getHours(), departure.getMinutes()));
+    this.departureChoice.set('custom');
   }
 
   selectRoute(index: number): void {
@@ -249,9 +318,7 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
       this.error.set('That time is past the 7-day limit.');
       return;
     }
-    this.departureDate.set(TuiDay.fromLocalNativeDate(departure));
-    this.departureTime.set(new TuiTime(departure.getHours(), departure.getMinutes()));
-    this.departureChoice.set('custom');
+    this.setDeparture(departure);
     this.searchRoute();
   }
 

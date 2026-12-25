@@ -52,6 +52,8 @@ export class MapService {
     if (!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        // A shared trip can be on screen before the position arrives
+        if (this.map!.getSource('route-selected')) return;
         this.map!.flyTo({
           center: [pos.coords.longitude, pos.coords.latitude],
           zoom: 10,

@@ -156,6 +156,10 @@ Type-ahead search powered by the **Mapbox Search Box API**, debounced at 350ms. 
 
 </div>
 
+### Shareable Trip Links
+
+**Share trip** sends a link with the start, destination and departure time. Places travel as Mapbox IDs and are looked up again when the link is opened. A trip that starts at your location includes your exact coordinates.
+
 ### `8` GPS Auto-Centre
 
 On load, the map requests your browser's geolocation and **flies to your position** at a comfortable zoom level. No more staring at a world map.
