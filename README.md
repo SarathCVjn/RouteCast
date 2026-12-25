@@ -1,7 +1,7 @@
 <div align="center">
 
-<img height="120" src="https://api.iconify.design/material-symbols:route.svg?color=%234285F4" />
-<img height="120" src="https://api.iconify.design/material-symbols:thunderstorm.svg?color=%23FFC107" />
+<img height="120" src="docs/icons/route.svg" alt="" />
+<img height="120" src="docs/icons/thunderstorm.svg" alt="" />
 
 # RouteCast
 
