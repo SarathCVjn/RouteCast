@@ -24,6 +24,8 @@ const location = (...rain: (number | null)[]) => ({
     snowfall: rain.map(() => 0),
     weather_code: rain.map(() => 63),
     temperature_2m: rain.map((_, i) => i),
+    snow_depth: rain.map(() => 0),
+    soil_temperature_0cm: rain.map((_, i) => i),
   },
 });
 
@@ -71,6 +73,20 @@ describe('WeatherService', () => {
       temperature: 1,
       condition: { label: 'Rain' },
     });
+  });
+
+  it('warns of ice from rain in the hours before, even once it has stopped', () => {
+    const { request, result } = load([slice(1, 14 * HOUR)]);
+    const data = location(...Array<number>(20).fill(0));
+    data.hourly.precipitation[3] = 1;
+    data.hourly.soil_temperature_0cm = data.hourly.time.map(() => -2);
+
+    request.flush(data);
+
+    // The rain is 11 hours before the first departure and further back for later ones
+    expect(result().segments[0].road).toBe('ice');
+    expect(result().outlook[0].road).toBe('ice');
+    expect(result().outlook[2].road).toBeNull();
   });
 
   it('accepts the single object returned for one point', () => {

@@ -17,6 +17,7 @@ Frontend-only prototype: Angular 21 (standalone, signals) + Taiga UI 5 + Mapbox 
 - Naming convention differs from Angular defaults: components are `app.ts` / `search-panel.ts` (no `.component.ts` suffix), services `*.service.ts`.
 - `models/rain-scale.ts` defines the rain colour bands used by the map, route cards and legend. The README table repeats them — keep it in sync.
 - `utils/route-timeline.ts` cuts routes into equal-time slices; weather sampling and line colouring both use it.
+- `utils/road-condition.ts` estimates ice and lying snow from forecast data, and ranks trips (`tripLevel`). Word warnings as possibilities and never call a road safe.
 
 ## Gotchas
 

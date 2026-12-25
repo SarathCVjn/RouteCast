@@ -1,5 +1,6 @@
 import type { DepartureOption } from '../utils/departure-outlook';
 import type { Condition } from '../utils/precipitation';
+import type { RoadHazard } from '../utils/road-condition';
 
 export interface GeocodeSuggestion {
   id: string;
@@ -19,6 +20,7 @@ export interface WeatherSegment {
   precipitation: number | null; // mm in the hour you pass, including melted snow
   snowfall: number | null; // cm of new snow in that hour
   condition: Condition | null; // null when nothing worth naming is expected
+  road: RoadHazard | null; // what may already be on the road as you pass
   failed: boolean; // the forecast request itself failed
   color: string;
 }
@@ -48,6 +50,10 @@ export interface RouteOption extends RawRoute {
   peakTime: Date | null;
   /** The stretch with the most serious rain or snow, if any. */
   worst: WeatherSegment | null;
+  /** The worst that may be on the road along the way. */
+  road: RoadHazard | null;
+  /** When you first reach it. */
+  roadTime: Date | null;
   /** The same route leaving on the hour steps after the searched time. */
   outlook: DepartureOption[];
 }

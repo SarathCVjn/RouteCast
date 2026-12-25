@@ -112,6 +112,10 @@ Up to **3 driving alternatives** are fetched from Mapbox Directions, each with *
 
 When one route has clearly milder weather than the others, or the same kind at a lower chance, it is tagged **Best weather**.
 
+#### Snow and ice on the road
+
+The app also warns of what may already be on the road, even when nothing is falling: **Snow may be lying** when at least 1 cm of snow is forecast to be on ground no warmer than 3 °C, and **Ice possible** when the ground is at or below 0 °C and there was rain or snow in the 12 hours before. Both count when tagging **Best weather** and suggesting departure times. These are estimates from forecast data, not road reports: they cannot know whether a road has been ploughed or salted.
+
 ### `3` Colour-Coded Route Overlay
 
 The selected route is cut into slices of equal driving time (about one per 15 minutes) and each is coloured by the chance of rain when you pass. The same slices make up the timeline bar on each route card.

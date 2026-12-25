@@ -6,6 +6,7 @@ import mapboxgl from 'mapbox-gl';
 import { NO_DATA_COLOR } from '../models/rain-scale';
 import { SearchBoxSuggestion, toSuggestions } from '../utils/place-search';
 import { amountText } from '../utils/precipitation';
+import { ROAD_LABELS } from '../utils/road-condition';
 import { environment } from '../../environments/environment';
 import { GeocodeSuggestion, RawRoute, RouteOption } from '../models/route.model';
 
@@ -152,6 +153,7 @@ export class MapService {
         precipitation: segment.precipitation,
         snowfall: segment.snowfall,
         snow: segment.condition?.snow ?? false,
+        road: segment.road ? ROAD_LABELS[segment.road] : '',
         arrivalTime: this.formatTime(departureTime, segment.startSec),
       },
       geometry: { type: 'LineString' as const, coordinates: segment.line },
@@ -258,14 +260,18 @@ export class MapService {
           (segment, i) =>
             i > 0 &&
             (segment.color !== segments[i - 1].color ||
-              segment.condition?.label !== segments[i - 1].condition?.label),
+              segment.condition?.label !== segments[i - 1].condition?.label ||
+              segment.road !== segments[i - 1].road),
         )
         .map((segment) => ({
           coord: segment.line[0],
           sec: segment.startSec,
           segment,
-          // Where rain or snow sets in matters more than the start and finish
-          priority: segment.condition ? -segment.condition.severity : 1,
+          // Where rain, snow or ice sets in matters more than the start and finish
+          priority:
+            segment.condition || segment.road
+              ? -Math.max(segment.condition?.severity ?? 0, segment.road === 'ice' ? 8 : 4)
+              : 1,
           lift: 4,
         })),
     ];
@@ -279,6 +285,7 @@ export class MapService {
           ${this.formatRain(label.segment.rainProbability)}
         </span>
         ${label.segment.condition ? `<span>${label.segment.condition.snow ? '❄︎ ' : ''}${label.segment.condition.label}</span>` : ''}
+        ${label.segment.road ? `<span>⚠︎ ${ROAD_LABELS[label.segment.road]}</span>` : ''}
         <span>${this.formatTemperature(label.segment.temperature)} · ${this.formatTime(departureTime, label.sec)}</span>`;
       const marker = new mapboxgl.Marker({ element: el, anchor: 'bottom', offset: [0, -label.lift] })
         .setLngLat(label.coord)
@@ -348,10 +355,11 @@ export class MapService {
         feature.properties['precipitation'] ?? null,
         feature.properties['snowfall'] ?? null,
       );
-      // Both strings come from our own tables, so they are safe in the popup markup
+      // These strings come from our own tables, so they are safe in the popup markup
       const falling = condition
         ? ` &middot; ${snow ? '❄︎ ' : ''}${condition}${amount && ' ' + amount}`
         : '';
+      const road = feature.properties['road'] ? ` &middot; ⚠︎ ${feature.properties['road']}` : '';
       const color = feature.properties['color'] ?? NO_DATA_COLOR;
       const time = feature.properties['arrivalTime'] ?? '';
       this.hoverPopup!
@@ -359,7 +367,7 @@ export class MapService {
         .setHTML(
           `<div class="weather-popup-content">
             <span class="rain-dot" style="background:${color}"></span>
-            Chance: <strong>${rain}</strong>${falling} &middot; ${temp}${time ? ` &middot; ${time}` : ''}
+            Chance: <strong>${rain}</strong>${falling}${road} &middot; ${temp}${time ? ` &middot; ${time}` : ''}
           </div>`
         )
         .addTo(this.map!);
