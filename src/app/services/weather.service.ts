@@ -2,20 +2,17 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, forkJoin, of } from 'rxjs';
 import { map, catchError } from 'rxjs/operators';
+import { rainColor } from '../models/rain-scale';
 import { WeatherSegment } from '../models/route.model';
-
-interface WaypointInput {
-  coordinates: [number, number];
-  arrivalTime: Date;
-}
+import { RouteSlice } from '../utils/route-timeline';
 
 /** Days of hourly data requested. One more than the date picker offers, as a time zone margin. */
 const FORECAST_DAYS = 8;
-export const NO_DATA_COLOR = '#9E9E9E';
 
 interface Forecast {
   rain: number | null;
   temp: number | null;
+  failed?: boolean;
 }
 
 const NO_FORECAST: Forecast = { rain: null, temp: null };
@@ -24,22 +21,29 @@ const NO_FORECAST: Forecast = { rain: null, temp: null };
 export class WeatherService {
   private http = inject(HttpClient);
 
-  getWeatherAlongRoute(waypoints: WaypointInput[]): Observable<WeatherSegment[]> {
-    if (waypoints.length === 0) return of([]);
+  getWeatherAlongRoute(slices: RouteSlice[], departure: Date): Observable<WeatherSegment[]> {
+    if (slices.length === 0) return of([]);
 
-    const requests = waypoints.map((wp) =>
-      this.getWeatherAtPoint(wp.coordinates[1], wp.coordinates[0], wp.arrivalTime)
+    const requests = slices.map((slice) =>
+      this.getWeatherAtPoint(
+        slice.midpoint[1],
+        slice.midpoint[0],
+        new Date(departure.getTime() + slice.midSec * 1000),
+      ),
     );
 
     return forkJoin(requests).pipe(
       map((results) =>
-        waypoints.map((wp, i) => ({
-          coordinates: wp.coordinates,
+        slices.map((slice, i) => ({
+          line: slice.line,
+          coordinates: slice.midpoint,
+          startSec: slice.startSec,
           rainProbability: results[i].rain,
           temperature: results[i].temp,
-          color: this.getRainColor(results[i].rain),
-        }))
-      )
+          failed: results[i].failed ?? false,
+          color: rainColor(results[i].rain),
+        })),
+      ),
     );
   }
 
@@ -71,17 +75,7 @@ export class WeatherService {
           temp: temps[closestIndex] ?? null,
         };
       }),
-      catchError(() => of(NO_FORECAST))
+      catchError(() => of({ ...NO_FORECAST, failed: true }))
     );
-  }
-
-  getRainColor(probability: number | null): string {
-    if (probability === null) return NO_DATA_COLOR;
-    if (probability <= 10) return '#4CAF50'; // green
-    if (probability <= 25) return '#8BC34A'; // light green
-    if (probability <= 45) return '#FFC107'; // amber
-    if (probability <= 65) return '#FF9800'; // orange
-    if (probability <= 80) return '#F44336'; // red
-    return '#1565C0';                        // heavy rain blue
   }
 }

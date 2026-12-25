@@ -1,0 +1,27 @@
+# AGENTS.md
+
+Frontend-only prototype: Angular 21 (standalone, signals) + Taiga UI 5 + Mapbox GL v3 + Open-Meteo. All API calls go straight from the browser; no backend.
+
+## Commands
+
+- `npm start` — dev server (`ng serve`, port 4200; README recommends `--port 4300`)
+- `npm run build` — production build. Deploy builds with `--base-href /RouteCast/` (required for GitHub Pages).
+- Verification: **there is no working test runner or linter.** `npm test` (`ng test`) will fail — angular.json has no `test` target and no Karma/Jest deps. Use `npx tsc --noEmit -p tsconfig.app.json` or `npm run build` to check work. Schematics are configured with `skipTests: true`, so don't generate test files.
+- Formatting: Prettier (`.prettierrc`: printWidth 100, single quotes; HTML uses the `angular` parser). No script wired — run `npx prettier --write <file>`.
+
+## Architecture
+
+- Entrypoint: `src/main.ts` → standalone `App` (`src/app/app.ts`). Router (`app.routes.ts`) is intentionally empty (single-page).
+- `src/app/services/map.service.ts` — Mapbox: geocoding (debounced 350ms), directions (alternatives=true, up to 3 routes), route rendering, labels, hover tooltips.
+- `src/app/services/weather.service.ts` — Open-Meteo, one call per waypoint (parallel `forkJoin`), matched to nearest hour of each waypoint's ETA.
+- Naming convention differs from Angular defaults: components are `app.ts` / `search-panel.ts` (no `.component.ts` suffix), services `*.service.ts`.
+- `models/rain-scale.ts` defines the rain colour bands used by the map, route cards and legend. The README table repeats them — keep it in sync.
+- `utils/route-timeline.ts` cuts routes into equal-time slices; weather sampling and line colouring both use it.
+
+## Gotchas
+
+- `src/environments/environment.ts` has the only env config (no prod variant) and contains a **real committed Mapbox token plus a Tomorrow.io key**. These are intentionally embedded for the prototype — do not remove, rotate, or move them to env vars.
+- tsconfig is strict (`noPropertyAccessFromIndexSignature`, `noImplicitOverride`, `strictTemplates`). Use bracket access for index-signature types and `override` on class member overrides.
+- Taiga UI is set up with `provideTaiga` (dark mode) in `app.config.ts`; `angular.json` adds its theme CSS and copies its icons to `assets/taiga-ui/icons`. Style with `--tui-*` variables.
+- CI (`.github/workflows/deploy-pages.yml`, Node 20, `npm ci`): deploys to GitHub Pages on push to `main`; uploads `dist/routecast/browser`. Production budget: initial bundle maxError 3MB — keep bundle size in mind.
+- NPM only (`packageManager: npm@11.4.2`, `angular.json` cli packageManager). Don't switch to pnpm/yarn.

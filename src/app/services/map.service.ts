@@ -3,8 +3,9 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, Subject } from 'rxjs';
 import { map } from 'rxjs/operators';
 import mapboxgl from 'mapbox-gl';
+import { NO_DATA_COLOR } from '../models/rain-scale';
 import { environment } from '../../environments/environment';
-import { GeocodeSuggestion, MapboxStep, RawRoute, RouteOption, WeatherSegment } from '../models/route.model';
+import { GeocodeSuggestion, RawRoute, RouteOption } from '../models/route.model';
 
 @Injectable({ providedIn: 'root' })
 export class MapService {
@@ -13,7 +14,7 @@ export class MapService {
   private originMarker: mapboxgl.Marker | null = null;
   private destinationMarker: mapboxgl.Marker | null = null;
   private hoverPopup: mapboxgl.Popup | null = null;
-  private routeLabels: mapboxgl.Marker[] = [];
+  private routeLabels: { marker: mapboxgl.Marker; priority: number }[] = [];
 
   readonly mapReady = signal(false);
   readonly routeClicked$ = new Subject<number>();
@@ -38,6 +39,7 @@ export class MapService {
       this.mapReady.set(true);
       this.setupHoverInteraction();
       this.setupRouteClickInteraction();
+      this.map!.on('moveend', () => this.hideOverlappingLabels());
       this.centerOnUserLocation();
     });
   }
@@ -117,21 +119,16 @@ export class MapService {
 
     // --- Selected route (weather colors, drawn on top) ---
     const selected = routes[selectedIndex];
-    let cumulativeMs = 0;
-    const selectedFeatures = selected.steps.map((step) => {
-      const nearest = this.findNearestSegment(
-        step.geometry.coordinates[0] as [number, number],
-        selected.weatherSegments
-      );
-      const arrivalTime = new Date(departureTime.getTime() + cumulativeMs);
-      const timeStr = arrivalTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      cumulativeMs += step.duration * 1000;
-      return {
-        type: 'Feature' as const,
-        properties: { color: nearest.color, rainProbability: nearest.rainProbability, temperature: nearest.temperature, arrivalTime: timeStr },
-        geometry: step.geometry,
-      };
-    });
+    const selectedFeatures = selected.weatherSegments.map((segment) => ({
+      type: 'Feature' as const,
+      properties: {
+        color: segment.color,
+        rainProbability: segment.rainProbability,
+        temperature: segment.temperature,
+        arrivalTime: this.formatTime(departureTime, segment.startSec),
+      },
+      geometry: { type: 'LineString' as const, coordinates: segment.line },
+    }));
 
     this.map.addSource('route-selected', {
       type: 'geojson',
@@ -141,7 +138,7 @@ export class MapService {
       id: 'route-selected-casing',
       type: 'line',
       source: 'route-selected',
-      paint: { 'line-color': '#000', 'line-width': 10, 'line-opacity': 0.35, 'line-blur': 3 },
+      paint: { 'line-color': '#000', 'line-width': 11, 'line-opacity': 0.6 },
       layout: { 'line-cap': 'round', 'line-join': 'round' },
     });
     this.map.addLayer({
@@ -152,7 +149,6 @@ export class MapService {
       layout: { 'line-cap': 'round', 'line-join': 'round' },
     });
 
-    // --- 10 persistent weather labels along the selected route ---
     this.addRouteLabels(selected, departureTime);
   }
 
@@ -176,7 +172,8 @@ export class MapService {
       .addTo(this.map);
   }
 
-  fitAllRoutesToView(routes: RouteOption[]): void {
+  /** `covered` is the part of the map hidden behind the panel. */
+  fitAllRoutesToView(routes: RouteOption[], covered: { left: number; bottom: number }): void {
     if (!this.map || routes.length === 0) return;
     const allCoords: [number, number][] = routes.flatMap((r) =>
       r.steps.flatMap((s) => s.geometry.coordinates)
@@ -185,12 +182,14 @@ export class MapService {
       (b, coord) => b.extend(coord),
       new mapboxgl.LngLatBounds(allCoords[0], allCoords[0])
     );
-    // Keep the route clear of the panel: left side on desktop, bottom sheet on phones
-    const narrow = window.matchMedia('(max-width: 700px)').matches;
+    const { clientHeight, clientWidth } = this.map.getContainer();
     this.map.fitBounds(bounds, {
-      padding: narrow
-        ? { top: 40, bottom: Math.round(window.innerHeight * 0.65) + 20, left: 30, right: 50 }
-        : { top: 60, bottom: 60, left: 440, right: 60 },
+      padding: {
+        top: 70,
+        bottom: Math.min(covered.bottom + 30, clientHeight - 130),
+        left: Math.min(covered.left + 50, clientWidth - 200),
+        right: 60,
+      },
       maxZoom: 14,
     });
   }
@@ -212,82 +211,64 @@ export class MapService {
     ['route-selected', 'routes-other'].forEach((id) => {
       if (this.map!.getSource(id)) this.map!.removeSource(id);
     });
-    this.routeLabels.forEach((m) => m.remove());
+    this.routeLabels.forEach((l) => l.marker.remove());
     this.routeLabels = [];
   }
 
-  /**
-   * Places 10 evenly-spaced labels along the route.
-   * Each label shows the rain probability and the ETA at that point.
-   */
+  /** Labels only the start, the finish and the points where the rain band changes. */
   private addRouteLabels(route: RouteOption, departureTime: Date): void {
-    if (!this.map) return;
+    const segments = route.weatherSegments;
+    if (!this.map || segments.length === 0) return;
 
-    const totalMs = route.steps.reduce((sum, s) => sum + s.duration * 1000, 0);
+    const first = segments[0];
+    const last = segments[segments.length - 1];
+    // Lower priority number wins when two labels would overlap
+    const labels = [
+      { coord: first.line[0], sec: 0, segment: first, priority: 0, lift: 14 },
+      { coord: last.line[last.line.length - 1], sec: route.duration, segment: last, priority: 0, lift: 42 }, // clears the destination pin
+      ...segments
+        .filter((segment, i) => i > 0 && segment.color !== segments[i - 1].color)
+        .map((segment) => ({ coord: segment.line[0], sec: segment.startSec, segment, priority: 1, lift: 4 })),
+    ];
 
-    for (let i = 0; i < 10; i++) {
-      // Place labels at 5%, 15%, 25%, ..., 95% of route — midpoints of each 10th
-      const fraction = (i + 0.5) / 10;
-      const targetMs = totalMs * fraction;
-
-      const coord = this.getPointAtDuration(route.steps, targetMs);
-      if (!coord) continue;
-
-      const arrivalTime = new Date(departureTime.getTime() + targetMs);
-      const timeStr = arrivalTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-      const nearest = this.findNearestSegment(coord, route.weatherSegments);
-      const rain = this.formatRain(nearest.rainProbability);
-      const temp = this.formatTemperature(nearest.temperature);
-      const color = nearest.color;
-
+    for (const label of labels) {
       const el = document.createElement('div');
-      el.style.pointerEvents = 'none';
+      el.className = 'route-label';
       el.innerHTML = `
-        <div style="display:flex;flex-direction:column;align-items:center;">
-          <div style="
-            background:rgba(12,12,24,0.9);
-            border:1px solid rgba(255,255,255,0.12);
-            border-radius:8px;
-            padding:3px 8px;
-            display:flex;flex-direction:column;align-items:center;
-            backdrop-filter:blur(8px);
-            box-shadow:0 2px 10px rgba(0,0,0,0.55);
-          ">
-            <span style="font-size:12px;font-weight:700;color:${color};font-family:-apple-system,sans-serif;">${rain}</span>
-            <span style="font-size:10px;font-weight:600;color:rgba(255,255,255,0.75);font-family:-apple-system,sans-serif;margin-top:1px;">${temp}</span>
-            <span style="font-size:9px;color:rgba(255,255,255,0.5);font-family:-apple-system,sans-serif;margin-top:-1px;">${timeStr}</span>
-          </div>
-          <div style="width:1px;height:6px;background:rgba(255,255,255,0.2);"></div>
-          <div style="width:6px;height:6px;background:${color};border-radius:50%;border:1px solid rgba(255,255,255,0.35);"></div>
-        </div>`;
-
-      const marker = new mapboxgl.Marker({ element: el, anchor: 'bottom' })
-        .setLngLat(coord)
-        .addTo(this.map!);
-
-      this.routeLabels.push(marker);
+        <span class="route-label-rain">
+          <span class="rain-dot" style="background:${label.segment.color}"></span>
+          ${this.formatRain(label.segment.rainProbability)}
+        </span>
+        <span>${this.formatTemperature(label.segment.temperature)} · ${this.formatTime(departureTime, label.sec)}</span>`;
+      const marker = new mapboxgl.Marker({ element: el, anchor: 'bottom', offset: [0, -label.lift] })
+        .setLngLat(label.coord)
+        .addTo(this.map);
+      this.routeLabels.push({ marker, priority: label.priority });
     }
+    this.hideOverlappingLabels();
   }
 
-  /**
-   * Walks through the steps and returns the coordinate at the given cumulative duration.
-   */
-  private getPointAtDuration(steps: MapboxStep[], targetMs: number): [number, number] | null {
-    let cumMs = 0;
-    for (const step of steps) {
-      const stepMs = step.duration * 1000;
-      if (cumMs + stepMs >= targetMs) {
-        const fraction = stepMs > 0 ? (targetMs - cumMs) / stepMs : 0;
-        const coords = step.geometry.coordinates;
-        const idx = Math.min(Math.floor(fraction * coords.length), coords.length - 1);
-        return coords[idx];
-      }
-      cumMs += stepMs;
-    }
-    // Past the end — return last coordinate of last step
-    const lastStep = steps[steps.length - 1];
-    return lastStep?.geometry.coordinates[lastStep.geometry.coordinates.length - 1] ?? null;
+  private hideOverlappingLabels(): void {
+    const kept: DOMRect[] = [];
+    [...this.routeLabels]
+      .sort((a, b) => a.priority - b.priority)
+      .forEach(({ marker }) => {
+        const el = marker.getElement();
+        el.style.visibility = 'visible';
+        const r = el.getBoundingClientRect();
+        const overlaps = kept.some(
+          (k) => r.left < k.right && r.right > k.left && r.top < k.bottom && r.bottom > k.top,
+        );
+        if (overlaps) el.style.visibility = 'hidden';
+        else kept.push(r);
+      });
+  }
+
+  private formatTime(departure: Date, offsetSec: number): string {
+    return new Date(departure.getTime() + offsetSec * 1000).toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
   }
 
   // Registered once: layer listeners outlive the layer, so adding them per render would stack them
@@ -314,13 +295,13 @@ export class MapService {
       offset: 12,
     });
 
-    this.map.on('mousemove', 'route-selected-line', (e) => {
+    const showDetails = (e: mapboxgl.MapMouseEvent) => {
       this.map!.getCanvas().style.cursor = 'pointer';
       const feature = e.features?.[0];
       if (!feature?.properties) return;
       const rain = this.formatRain(feature.properties['rainProbability']);
       const temp = this.formatTemperature(feature.properties['temperature']);
-      const color = feature.properties['color'] ?? '#4CAF50';
+      const color = feature.properties['color'] ?? NO_DATA_COLOR;
       const time = feature.properties['arrivalTime'] ?? '';
       this.hoverPopup!
         .setLngLat(e.lngLat)
@@ -331,7 +312,9 @@ export class MapService {
           </div>`
         )
         .addTo(this.map!);
-    });
+    };
+    this.map.on('mousemove', 'route-selected-line', showDetails);
+    this.map.on('click', 'route-selected-line', showDetails);
 
     this.map.on('mouseleave', 'route-selected-line', () => {
       this.map!.getCanvas().style.cursor = '';
@@ -345,17 +328,5 @@ export class MapService {
 
   private formatTemperature(value: number | null | undefined): string {
     return typeof value === 'number' ? `${Math.round(value)}°C` : '–';
-  }
-
-  private findNearestSegment(coord: [number, number], segments: WeatherSegment[]): WeatherSegment {
-    let nearest = segments[0];
-    let minDist = Infinity;
-    segments.forEach((seg) => {
-      const dx = coord[0] - seg.coordinates[0];
-      const dy = coord[1] - seg.coordinates[1];
-      const dist = dx * dx + dy * dy;
-      if (dist < minDist) { minDist = dist; nearest = seg; }
-    });
-    return nearest;
   }
 }

@@ -112,34 +112,15 @@ Up to **3 driving alternatives** are fetched from Mapbox Directions, each with *
 
 ### `3` Colour-Coded Route Overlay
 
-Each step of the selected route is individually coloured based on its nearest weather segment's rain probability. Uses Mapbox's data-driven `['get', 'color']` expression for per-feature styling.
+The selected route is cut into slices of equal driving time (about one per 15 minutes) and each is coloured by the chance of rain when you pass. The same slices make up the timeline bar on each route card.
 
-> **Visual:** Like Google Maps traffic view — but for weather. Green means clear, red means bring an umbrella.
+### `4` Weather Labels
 
-<div align="right">
-
-[![Back to Top][back-to-top]](#routecast)
-
-</div>
-
-### `4` 10-Point Weather Labels
-
-The route is divided into **10 equal time segments** (at 5%, 15%, 25% … 95% of total duration). Each label shows:
-
-- Rain probability (%) in the segment's colour
-- ETA at that point
-
-Labels are persistent HTML markers that stay visible at all zoom levels — no hover required.
-
-<div align="right">
-
-[![Back to Top][back-to-top]](#routecast)
-
-</div>
+Labels mark the start, the finish and the points where the rain band changes, with chance of rain, temperature and time. Tap or hover the route for details anywhere else.
 
 ### `5` Departure Time Picker
 
-Change the departure **date and time** then search again to recalculate the weather overlay. Dates are limited to the next 7 days. Planning a morning vs. evening drive? See how the rain shifts across your route.
+Leave now, in 1 or 3 hours, or pick a date and time within the next 7 days.
 
 <div align="right">
 
@@ -185,15 +166,13 @@ On load, the map requests your browser's geolocation and **flies to your positio
 
 ## Weather Colour Scale
 
-| Colour | Hex | Range | Meaning |
-|:---:|:---:|:---:|:---|
-| 🟢 | `#4CAF50` | 0–10% | Clear skies |
-| 🟢 | `#8BC34A` | 10–25% | Mostly dry |
-| 🟡 | `#FFC107` | 25–45% | Chance of rain |
-| 🟠 | `#FF9800` | 45–65% | Rain likely |
-| 🔴 | `#F44336` | 65–80% | Heavy rain expected |
-| 🔵 | `#1565C0` | 80%+ | Downpour |
-| ⚪ | `#9E9E9E` | — | No forecast available |
+| Hex | Chance of rain | Meaning |
+|:---:|:---:|:---|
+| `#E3F2FD` | 0–20% | Mostly dry |
+| `#90CAF9` | 21–45% | Some chance of rain |
+| `#3D9BF0` | 46–70% | Rain likely |
+| `#2155D9` | 71%+ | High chance of rain |
+| `#757575` | — | No forecast available |
 
 <div align="right">
 

@@ -6,17 +6,18 @@
       tuiIconButton
       type="button"
       appearance="flat"
-      size="s"
+      size="m"
       class="toggle"
       [iconStart]="collapsed() ? '@tui.chevron-up' : '@tui.chevron-down'"
       [attr.aria-expanded]="!collapsed()"
-      (click)="collapsed.set(!collapsed())"
+      (click)="toggleCollapsed()"
     >
       {{ collapsed() ? 'Show panel' : 'Hide panel' }}
     </button>
   </header>
 
-  <div class="body">
+  <div class="body" [attr.inert]="collapsed() ? '' : null">
+    @if (showForm()) {
     <tui-textfield iconStart="@tui.map-pin" [stringify]="placeName">
       <label tuiLabel>From</label>
       <input
@@ -29,6 +30,15 @@
       />
       <tui-data-list-wrapper *tuiDropdown [items]="originSuggestions()" />
     </tui-textfield>
+    <div class="place-actions">
+      <button tuiButton type="button" appearance="flat" size="s" iconStart="@tui.locate-fixed"
+        [loading]="locating()" (click)="useMyLocation()">
+        Use my location
+      </button>
+      <button tuiButton type="button" appearance="flat" size="s" iconStart="@tui.arrow-up-down" (click)="swapPlaces()">
+        Swap
+      </button>
+    </div>
     <tui-textfield iconStart="@tui.flag" [stringify]="placeName">
       <label tuiLabel>To</label>
       <input
@@ -42,35 +52,75 @@
       <tui-data-list-wrapper *tuiDropdown [items]="destinationSuggestions()" />
     </tui-textfield>
 
-    <div class="departure">
-      <tui-textfield>
-        <label tuiLabel>Date</label>
-        <input
-          tuiInputDate
-          [min]="minDate"
-          [max]="maxDate"
-          [ngModel]="departureDate()"
-          (ngModelChange)="departureDate.set($event)"
-        />
-        <tui-calendar *tuiDropdown />
-      </tui-textfield>
-      <tui-textfield>
-        <label tuiLabel>Time</label>
-        <input
-          tuiInputTime
-          [ngModel]="departureTime()"
-          (ngModelChange)="departureTime.set($event)"
-        />
-      </tui-textfield>
+    <div class="presets" role="group" aria-label="Departure time">
+      @for (preset of presets; track preset.id) {
+        <button tuiButton type="button" size="s"
+          [appearance]="departureChoice() === preset.id ? 'primary' : 'secondary'"
+          [attr.aria-pressed]="departureChoice() === preset.id"
+          (click)="departureChoice.set(preset.id)">
+          {{ preset.label }}
+        </button>
+      }
     </div>
+    @if (departureChoice() === 'custom') {
+      <div class="departure">
+        <tui-textfield>
+          <label tuiLabel>Date</label>
+          <input
+            tuiInputDate
+            [min]="minDate"
+            [max]="maxDate"
+            [ngModel]="departureDate()"
+            (ngModelChange)="departureDate.set($event)"
+          />
+          <tui-calendar *tuiDropdown />
+        </tui-textfield>
+        <tui-textfield>
+          <label tuiLabel>Time</label>
+          <input
+            tuiInputTime
+            [ngModel]="departureTime()"
+            (ngModelChange)="departureTime.set($event)"
+          />
+        </tui-textfield>
+      </div>
+    }
 
-    <button tuiButton type="button" iconStart="@tui.search" [loading]="isLoading()" (click)="searchRoute()">
+    <button tuiButton type="button" iconStart="@tui.search"
+      [loading]="isLoading() ? 'Checking weather…' : false" (click)="searchRoute()">
       Get routes with weather
     </button>
+    } @else if (searched(); as trip) {
+      <button type="button" class="trip" (click)="editing.set(true)">
+        <span class="trip-places">{{ trip.from.split(',')[0] }} → {{ trip.to.split(',')[0] }}</span>
+        <span class="muted">{{ formatDay(trip.departure) }} {{ formatTime(trip.departure) }}</span>
+        <span class="trip-edit">Edit</span>
+      </button>
+    }
 
     @if (error()) {
       <div tuiNotification appearance="negative" size="m" role="alert">{{ error() }}</div>
     }
+
+    @if (forecastProblem(); as problem) {
+      <div class="problem" role="alert">
+        <div tuiNotification appearance="warning" size="m">{{ problem }}</div>
+        <button tuiButton type="button" appearance="secondary" size="s" iconStart="@tui.rotate-cw" (click)="searchRoute()">
+          Try again
+        </button>
+      </div>
+    }
+
+    <div aria-live="polite">
+      @if (selectedRoute(); as route) {
+        <p class="verdict">
+          {{ verdict(route) }}
+          @if (route.peakRain !== null) {
+            <span class="muted">peak {{ route.peakRain }}% around {{ formatTime(route.peakTime!) }}</span>
+          }
+        </p>
+      }
+    </div>
 
     @for (route of routeOptions(); track route.index) {
       <button
@@ -81,26 +131,38 @@
         (click)="selectRoute(route.index)"
       >
         <span class="route-top">
-          <span tuiBadge size="s">{{ routeLabel(route, routeOptions()) }}</span>
-          <span class="rain">
-            {{ route.avgRainProbability === null ? 'No data' : route.avgRainProbability + '% avg rain' }}
+          <span class="badges">
+            <span tuiBadge size="s">{{ routeLabel(route, routeOptions()) }}</span>
+            @if (driestIndex() === route.index) {
+              <span tuiBadge size="s" appearance="info">Driest</span>
+            }
+          </span>
+          <span class="muted">
+            {{ route.peakRain === null ? 'No data' : 'Peak ' + route.peakRain + '% rain' }}
           </span>
         </span>
-        <span class="stats">
+        <span class="muted">
           <strong>{{ formatDuration(route.duration) }}</strong>
           {{ formatDistance(route.distance) }}
         </span>
+        <!-- Slices cover equal driving time, so equal widths make this a timeline -->
         <span class="bar">
           @for (seg of route.weatherSegments; track $index) {
             <span
               [style.background-color]="seg.color"
-              [title]="seg.rainProbability === null ? 'No forecast for this point' : seg.rainProbability + '% rain at this point'"
+              [title]="seg.rainProbability === null ? 'No forecast for this stretch' : seg.rainProbability + '% chance of rain'"
             ></span>
           }
+        </span>
+        <span class="times">
+          <span>{{ formatTime(searched()!.departure) }}</span>
+          <span>{{ arrival(route) }}</span>
         </span>
       </button>
     }
 
-    <app-weather-legend />
+    @if (routeOptions().length > 0) {
+      <app-weather-legend />
+    }
   </div>
 </section>

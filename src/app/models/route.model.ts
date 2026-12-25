@@ -5,9 +5,12 @@ export interface GeocodeSuggestion {
 }
 
 export interface WeatherSegment {
-  coordinates: [number, number];
+  line: [number, number][];
+  coordinates: [number, number]; // midpoint, where the forecast is taken
+  startSec: number; // driving time from departure to the start of this slice
   rainProbability: number | null; // null when no forecast is available
-  temperature: number | null; // °C at this waypoint's ETA
+  temperature: number | null; // °C at the time you pass
+  failed: boolean; // the forecast request itself failed
   color: string;
 }
 
@@ -31,5 +34,7 @@ export interface RawRoute {
 /** Route with weather loaded — ready to render */
 export interface RouteOption extends RawRoute {
   weatherSegments: WeatherSegment[];
-  avgRainProbability: number | null;
+  peakRain: number | null;
+  /** When you pass the wettest point. */
+  peakTime: Date | null;
 }
