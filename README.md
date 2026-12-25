@@ -114,6 +114,8 @@ Up to **3 driving alternatives** are fetched from Mapbox Directions, each with *
 
 The selected route is cut into slices of equal driving time (about one per 15 minutes) and each is coloured by the chance of rain when you pass. The same slices make up the timeline bar on each route card.
 
+Each point also carries the expected amount (mm per hour) and type: drizzle, rain, snow, freezing rain or thunderstorm. The summary leads with the most serious of these, so heavy rain reads differently from drizzle at the same chance. Colours and the best time to leave are based on chance alone.
+
 ### `4` Weather Labels
 
 Labels mark the start, the finish and the points where the rain band changes, with chance of rain, temperature and time. Tap or hover the route for details anywhere else.

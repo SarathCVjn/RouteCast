@@ -1,4 +1,5 @@
 import type { DepartureOption } from '../utils/departure-outlook';
+import type { Condition } from '../utils/precipitation';
 
 export interface GeocodeSuggestion {
   id: string;
@@ -12,6 +13,8 @@ export interface WeatherSegment {
   startSec: number; // driving time from departure to the start of this slice
   rainProbability: number | null; // null when no forecast is available
   temperature: number | null; // °C at the time you pass
+  precipitation: number | null; // mm in the hour you pass
+  condition: Condition | null; // null when nothing worth naming is expected
   failed: boolean; // the forecast request itself failed
   color: string;
 }
@@ -39,6 +42,8 @@ export interface RouteOption extends RawRoute {
   peakRain: number | null;
   /** When you pass the wettest point. */
   peakTime: Date | null;
+  /** The stretch with the most serious rain or snow, if any. */
+  worst: WeatherSegment | null;
   /** The same route leaving on the hour steps after the searched time. */
   outlook: DepartureOption[];
 }

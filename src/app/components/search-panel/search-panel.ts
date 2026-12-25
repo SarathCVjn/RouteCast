@@ -258,6 +258,7 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
           ...route,
           weatherSegments: segments,
           outlook,
+          worst: this.mostSerious(segments),
           peakRain: peak?.rainProbability ?? null,
           peakTime: peak ? new Date(departure.getTime() + peak.startSec * 1000) : null,
         };
@@ -270,6 +271,18 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
       (best, s) =>
         s.rainProbability !== null && s.rainProbability > (best?.rainProbability ?? -1) ? s : best,
       null,
+    );
+  }
+
+  private mostSerious(segments: WeatherSegment[]): WeatherSegment | null {
+    const rank = (s: WeatherSegment) => [s.condition!.severity, s.rainProbability!, s.precipitation ?? 0];
+    return (
+      segments
+        .filter((s) => s.condition)
+        .sort((a, b) => {
+          const [x, y] = [rank(a), rank(b)];
+          return y[0] - x[0] || y[1] - x[1] || y[2] - x[2];
+        })[0] ?? null
     );
   }
 
@@ -300,7 +313,21 @@ export class SearchPanelComponent implements OnInit, OnDestroy {
 
   verdict(route: RouteOption): string {
     if (route.peakRain === null) return 'No forecast for this trip';
+    if (route.worst) {
+      const chance = route.worst.rainProbability! > 45 ? 'likely' : 'possible';
+      return `${route.worst.condition!.label} ${chance}`;
+    }
     return rainBand(route.peakRain).verdict;
+  }
+
+  /** When and how hard the most serious stretch is, then the peak chance. */
+  detail(route: RouteOption): string {
+    const { worst, peakRain } = route;
+    if (!worst) return `peak ${peakRain}% around ${this.formatTime(route.peakTime!)}`;
+    const departure = this.searched()!.departure.getTime();
+    const time = this.formatTime(new Date(departure + worst.startSec * 1000));
+    const amount = worst.precipitation! >= 0.1 ? `, ${worst.precipitation!.toFixed(1)} mm/h` : '';
+    return `around ${time}${amount} · peak chance ${peakRain}%`;
   }
 
   formatTime(date: Date): string {

@@ -125,6 +125,8 @@ export class MapService {
         color: segment.color,
         rainProbability: segment.rainProbability,
         temperature: segment.temperature,
+        condition: segment.condition?.label ?? '',
+        precipitation: segment.precipitation,
         arrivalTime: this.formatTime(departureTime, segment.startSec),
       },
       geometry: { type: 'LineString' as const, coordinates: segment.line },
@@ -227,8 +229,20 @@ export class MapService {
       { coord: first.line[0], sec: 0, segment: first, priority: 0, lift: 14 },
       { coord: last.line[last.line.length - 1], sec: route.duration, segment: last, priority: 0, lift: 42 }, // clears the destination pin
       ...segments
-        .filter((segment, i) => i > 0 && segment.color !== segments[i - 1].color)
-        .map((segment) => ({ coord: segment.line[0], sec: segment.startSec, segment, priority: 1, lift: 4 })),
+        .filter(
+          (segment, i) =>
+            i > 0 &&
+            (segment.color !== segments[i - 1].color ||
+              segment.condition?.label !== segments[i - 1].condition?.label),
+        )
+        .map((segment) => ({
+          coord: segment.line[0],
+          sec: segment.startSec,
+          segment,
+          // Where rain or snow sets in matters more than the start and finish
+          priority: segment.condition ? -segment.condition.severity : 1,
+          lift: 4,
+        })),
     ];
 
     for (const label of labels) {
@@ -239,6 +253,7 @@ export class MapService {
           <span class="rain-dot" style="background:${label.segment.color}"></span>
           ${this.formatRain(label.segment.rainProbability)}
         </span>
+        ${label.segment.condition ? `<span>${label.segment.condition.label}</span>` : ''}
         <span>${this.formatTemperature(label.segment.temperature)} · ${this.formatTime(departureTime, label.sec)}</span>`;
       const marker = new mapboxgl.Marker({ element: el, anchor: 'bottom', offset: [0, -label.lift] })
         .setLngLat(label.coord)
@@ -301,6 +316,12 @@ export class MapService {
       if (!feature?.properties) return;
       const rain = this.formatRain(feature.properties['rainProbability']);
       const temp = this.formatTemperature(feature.properties['temperature']);
+      const condition = feature.properties['condition'];
+      const amount = feature.properties['precipitation'];
+      // Both strings come from our own tables, so they are safe in the popup markup
+      const falling = condition
+        ? ` &middot; ${condition}${amount >= 0.1 ? ` ${Number(amount).toFixed(1)} mm/h` : ''}`
+        : '';
       const color = feature.properties['color'] ?? NO_DATA_COLOR;
       const time = feature.properties['arrivalTime'] ?? '';
       this.hoverPopup!
@@ -308,7 +329,7 @@ export class MapService {
         .setHTML(
           `<div class="weather-popup-content">
             <span class="rain-dot" style="background:${color}"></span>
-            Rain: <strong>${rain}</strong> &middot; ${temp}${time ? ` &middot; ${time}` : ''}
+            Chance: <strong>${rain}</strong>${falling} &middot; ${temp}${time ? ` &middot; ${time}` : ''}
           </div>`
         )
         .addTo(this.map!);

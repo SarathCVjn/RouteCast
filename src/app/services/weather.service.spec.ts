@@ -20,6 +20,8 @@ const location = (...rain: (number | null)[]) => ({
   hourly: {
     time: rain.map((_, i) => start + i * HOUR),
     precipitation_probability: rain,
+    precipitation: rain.map((r) => (r ?? 0) / 10),
+    weather_code: rain.map(() => 63),
     temperature_2m: rain.map((_, i) => i),
   },
 });
@@ -57,6 +59,19 @@ describe('WeatherService', () => {
     expect(result().segments.map((s) => s.temperature)).toEqual([0, 2]);
   });
 
+  it('takes rain from the hour covering your arrival and temperature from the nearest reading', () => {
+    const { request, result } = load([slice(1, 1.2 * HOUR)]);
+
+    request.flush(location(10, 30, 90));
+
+    expect(result().segments[0]).toMatchObject({
+      rainProbability: 90,
+      precipitation: 9,
+      temperature: 1,
+      condition: { label: 'Rain' },
+    });
+  });
+
   it('accepts the single object returned for one point', () => {
     const { request, result } = load([slice(1, 0)]);
 
@@ -72,8 +87,8 @@ describe('WeatherService', () => {
 
     const peaks = result().outlook.map((o) => o.peak);
     expect(peaks).toHaveLength(13);
-    // Hour 3 is within an hour of the last reading; later ones are not
-    expect(peaks.slice(0, 5)).toEqual([80, 40, 5, 5, null]);
+    // Nothing covers the time after the last reading
+    expect(peaks.slice(0, 4)).toEqual([80, 40, 5, null]);
   });
 
   it('marks a failed request as missing data, not dry weather', () => {

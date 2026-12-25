@@ -116,7 +116,7 @@
         <p class="verdict">
           {{ verdict(route) }}
           @if (route.peakRain !== null) {
-            <span class="muted">peak {{ route.peakRain }}% around {{ formatTime(route.peakTime!) }}</span>
+            <span class="muted">{{ detail(route) }}</span>
           }
         </p>
       }
@@ -138,7 +138,13 @@
             }
           </span>
           <span class="muted">
-            {{ route.peakRain === null ? 'No data' : 'Peak ' + route.peakRain + '% rain' }}
+            {{
+              route.peakRain === null
+                ? 'No data'
+                : route.worst
+                  ? route.worst.condition!.label + ' · peak ' + route.peakRain + '%'
+                  : 'Peak ' + route.peakRain + '% rain'
+            }}
           </span>
         </span>
         <span class="muted">
@@ -150,7 +156,11 @@
           @for (seg of route.weatherSegments; track $index) {
             <span
               [style.background-color]="seg.color"
-              [title]="seg.rainProbability === null ? 'No forecast for this stretch' : seg.rainProbability + '% chance of rain'"
+              [title]="
+                seg.rainProbability === null
+                  ? 'No forecast for this stretch'
+                  : seg.rainProbability + '% chance' + (seg.condition ? ' · ' + seg.condition.label : '')
+              "
             ></span>
           }
         </span>
