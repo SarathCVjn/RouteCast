@@ -90,7 +90,7 @@ The route lights up in colour: **green** where it's clear, **amber** where it mi
 
 Weather at each waypoint is fetched for the **exact time you'd arrive there** — not your departure time. The system calculates cumulative driving duration from Mapbox step data and offsets each forecast accordingly.
 
-> **How it works:** A 2-hour route departing at 2 PM → the midpoint gets weather for 3 PM, the endpoint for 4 PM. Each sampled point gets its own time-shifted forecast from Open-Meteo.
+> **How it works:** A 2-hour route departing at 2 PM → the midpoint gets weather for 3 PM, the endpoint for 4 PM. Each sampled point gets its own time-shifted forecast from Open-Meteo. A point inside a tunnel is read at the nearer tunnel mouth, so the mountain above is not mistaken for the road.
 
 <div align="right">
 
@@ -118,7 +118,7 @@ The app also warns of what may already be on the road, even when nothing is fall
 
 ### `3` Colour-Coded Route Overlay
 
-The selected route is cut into slices of equal driving time (about one per 15 minutes) and each is coloured by the chance of rain when you pass. The same slices make up the timeline bar on each route card.
+The selected route is cut into slices of equal driving time (one per 10 minutes, between 8 and 48 per route) and each is coloured by the chance of rain when you pass. The same slices make up the timeline bar on each route card.
 
 Each point also carries the expected amount (mm of rain or cm of new snow per hour) and type: drizzle, rain, snow, freezing rain or thunderstorm. The summary leads with the most serious of these, so heavy rain reads differently from drizzle at the same chance. Colours are based on chance alone.
 
@@ -245,7 +245,7 @@ A Tomorrow.io key is stored in the environment file for future backend integrati
             │           │           │
             ▼           ▼           ▼
   ┌─────────────────────────────────────────────┐
-  │  Sample a point every ~15 min of driving    │
+  │  Sample a point every ~10 min of driving    │
   │  Each waypoint = coordinate + ETA           │
   │  (departure + cumulative step duration)     │
   └─────────────────────┬───────────────────────┘
