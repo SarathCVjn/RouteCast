@@ -218,7 +218,6 @@ Tomorrow.io doesn't support browser CORS. Since this is a **frontend-only protot
 - CORS-enabled for browser requests
 - Provides hourly `precipitation_probability`
 
-A Tomorrow.io key is stored in the environment file for future backend integration.
 
 </details>
 
@@ -325,7 +324,7 @@ routecast/src/app/
 │   └── weather.service.ts          Open-Meteo: rain probability per waypoint at ETA
 │
 └── environments/
-    └── environment.ts              Mapbox token + Tomorrow.io key (dev only)
+    └── environment.ts              Mapbox public token (URL-restricted)
 ```
 
 <div align="right">
