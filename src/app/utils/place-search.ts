@@ -10,6 +10,22 @@ export interface SearchBoxSuggestion {
 }
 
 /**
+ * Whether a result is the town or city being typed: its name comes first, and anything after it
+ * may name the region or country.
+ */
+export function isTownFor(result: SearchBoxSuggestion, query: string): boolean {
+  const typed = words(query);
+  if (result.feature_type !== 'place' || !words(result.name)[0]?.startsWith(typed[0])) return false;
+  const known = words(`${result.name} ${result.full_address || result.place_formatted || ''}`);
+  return typed.every((word) => known.some((k) => k.startsWith(word)));
+}
+
+/** Whether the query goes on past the town's name, as in "geneva switzerland". */
+export function addsToName(result: SearchBoxSuggestion, query: string): boolean {
+  return words(query).length > words(result.name).length;
+}
+
+/**
  * Towns and cities matching the query go first: Mapbox favours nearby businesses, which can
  * push the city someone is typing below several shops named after it.
  */
@@ -18,12 +34,10 @@ export function toSuggestions(
   query: string,
   session: string,
 ): GeocodeSuggestion[] {
-  const typed = query.trim().toLowerCase();
-  const isMatchingPlace = (r: SearchBoxSuggestion) =>
-    r.feature_type === 'place' && r.name.toLowerCase().startsWith(typed);
+  const matches = (r: SearchBoxSuggestion) => isTownFor(r, query);
 
   return [...results]
-    .sort((a, b) => Number(isMatchingPlace(b)) - Number(isMatchingPlace(a)))
+    .sort((a, b) => Number(matches(b)) - Number(matches(a)))
     .map((r) => {
       const address = r.full_address || r.place_formatted || '';
       // "Brighton and Hove" does not already contain the name "Brighton"; "Brighton, …" does
@@ -34,6 +48,10 @@ export function toSuggestions(
         session,
       };
     });
+}
+
+function words(text: string): string[] {
+  return text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 }
 
 /** Search Box groups the requests made while finding one place under a session token. */

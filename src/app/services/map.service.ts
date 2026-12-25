@@ -1,10 +1,10 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, Subject, of } from 'rxjs';
-import { map, tap } from 'rxjs/operators';
+import { catchError, map, switchMap, tap } from 'rxjs/operators';
 import mapboxgl from 'mapbox-gl';
 import { NO_DATA_COLOR } from '../models/rain-scale';
-import { SearchBoxSuggestion, toSuggestions } from '../utils/place-search';
+import { SearchBoxSuggestion, addsToName, isTownFor, toSuggestions } from '../utils/place-search';
 import { amountText } from '../utils/precipitation';
 import { ROAD_LABELS } from '../utils/road-condition';
 import { environment } from '../../environments/environment';
@@ -68,17 +68,36 @@ export class MapService {
   }
 
   suggest(query: string, session: string): Observable<GeocodeSuggestion[]> {
-    return this.http
-      .get<{ suggestions: SearchBoxSuggestion[] }>(`${SEARCH_URL}/suggest`, {
-        params: {
-          q: query,
-          session_token: session,
-          access_token: environment.mapboxToken,
-          types: 'place,address,poi',
-          limit: 8,
-        },
-      })
-      .pipe(map((res) => toSuggestions(res.suggestions, query, session)));
+    const search = (types: string, limit: number, language: { language?: string } = {}) =>
+      this.http
+        .get<{ suggestions: SearchBoxSuggestion[] }>(`${SEARCH_URL}/suggest`, {
+          params: {
+            q: query,
+            session_token: session,
+            access_token: environment.mapboxToken,
+            types,
+            limit,
+            ...language,
+          },
+        })
+        .pipe(map((res) => res.suggestions));
+
+    return search('place,address,poi', 8).pipe(
+      switchMap((results) => {
+        if (results.some((r) => isTownFor(r, query))) return of(results);
+        // Businesses can crowd the town out altogether, as with "geneva switzerland"
+        // In English, so that "Genève" still matches what was typed
+        return search('place', 3, { language: 'en' }).pipe(
+          map((towns) => [
+            // Without a region typed, a town named like a landmark would displace the landmark
+            ...towns.filter((t) => isTownFor(t, query) && addsToName(t, query)),
+            ...results,
+          ]),
+          catchError(() => of(results)),
+        );
+      }),
+      map((results) => toSuggestions(results, query, session)),
+    );
   }
 
   /** Where a chosen place is. Suggestions come without coordinates. */
