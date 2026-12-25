@@ -21,6 +21,7 @@ const location = (...rain: (number | null)[]) => ({
     time: rain.map((_, i) => start + i * HOUR),
     precipitation_probability: rain,
     precipitation: rain.map((r) => (r ?? 0) / 10),
+    snowfall: rain.map(() => 0),
     weather_code: rain.map(() => 63),
     temperature_2m: rain.map((_, i) => i),
   },

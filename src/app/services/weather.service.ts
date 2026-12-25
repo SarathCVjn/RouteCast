@@ -24,7 +24,8 @@ interface OpenMeteoLocation {
   hourly: {
     time: number[]; // Unix seconds
     precipitation_probability: (number | null)[];
-    precipitation: (number | null)[]; // mm
+    precipitation: (number | null)[]; // mm, including melted snow
+    snowfall: (number | null)[]; // cm
     weather_code: (number | null)[];
     temperature_2m: (number | null)[];
   };
@@ -34,11 +35,12 @@ interface Forecast {
   rain: number | null;
   temp: number | null;
   amount: number | null;
+  snowfall: number | null;
   code: number | null;
   failed?: boolean;
 }
 
-const NO_FORECAST: Forecast = { rain: null, temp: null, amount: null, code: null };
+const NO_FORECAST: Forecast = { rain: null, temp: null, amount: null, snowfall: null, code: null };
 
 @Injectable({ providedIn: 'root' })
 export class WeatherService {
@@ -50,7 +52,7 @@ export class WeatherService {
 
     const lats = slices.map((s) => s.midpoint[1].toFixed(4)).join(',');
     const lons = slices.map((s) => s.midpoint[0].toFixed(4)).join(',');
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&hourly=precipitation_probability,precipitation,weather_code,temperature_2m&timeformat=unixtime&forecast_days=${FORECAST_DAYS}`;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&hourly=precipitation_probability,precipitation,snowfall,weather_code,temperature_2m&timeformat=unixtime&forecast_days=${FORECAST_DAYS}`;
 
     // A single location comes back as an object, several as an array
     return this.http.get<OpenMeteoLocation | OpenMeteoLocation[]>(url).pipe(
@@ -88,6 +90,7 @@ export class WeatherService {
       rainProbability: results[i].rain,
       temperature: results[i].temp,
       precipitation: results[i].amount,
+      snowfall: results[i].snowfall,
       condition: conditionFor(results[i].code, results[i].rain),
       failed: results[i].failed ?? false,
       color: rainColor(results[i].rain),
@@ -115,6 +118,7 @@ export class WeatherService {
     return {
       rain: hourly.precipitation_probability[covering] ?? null,
       amount: hourly.precipitation[covering] ?? null,
+      snowfall: hourly.snowfall[covering] ?? null,
       code: hourly.weather_code[covering] ?? null,
       temp: hourly.temperature_2m[nearest] ?? null,
     };
