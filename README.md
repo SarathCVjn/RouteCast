@@ -114,7 +114,7 @@ Up to **3 driving alternatives** are fetched from Mapbox Directions, each with *
 
 The selected route is cut into slices of equal driving time (about one per 15 minutes) and each is coloured by the chance of rain when you pass. The same slices make up the timeline bar on each route card.
 
-Each point also carries the expected amount (mm per hour) and type: drizzle, rain, snow, freezing rain or thunderstorm. The summary leads with the most serious of these, so heavy rain reads differently from drizzle at the same chance. Colours and the best time to leave are based on chance alone.
+Each point also carries the expected amount (mm per hour) and type: drizzle, rain, snow, freezing rain or thunderstorm. The summary leads with the most serious of these, so heavy rain reads differently from drizzle at the same chance. Colours are based on chance alone.
 
 ### `4` Weather Labels
 
@@ -124,7 +124,7 @@ Labels mark the start, the finish and the points where the rain band changes, wi
 
 Leave now, in 1 or 3 hours, or pick a date and time within the next 7 days.
 
-**Best time to leave** compares the selected route across the following 12 hours and suggests a clearly drier departure. Tap an hour to search for it.
+**Best time to leave** compares the selected route across the following 12 hours and suggests a clearly better one: milder weather first (heavy rain or a thunderstorm counts for more than drizzle), then a lower chance of rain. Tap an hour to search for it.
 
 <div align="right">
 

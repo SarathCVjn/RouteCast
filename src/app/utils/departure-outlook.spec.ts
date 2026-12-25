@@ -1,7 +1,16 @@
 import { departureAdvice } from './departure-outlook';
+import { Condition } from './precipitation';
 
-const options = (...peaks: (number | null)[]) =>
-  peaks.map((peak, hour) => ({ departure: new Date(hour * 3_600_000), peak }));
+const DRIZZLE = { label: 'Drizzle', severity: 1 };
+const HEAVY_RAIN = { label: 'Heavy rain', severity: 6 };
+const THUNDERSTORM = { label: 'Thunderstorm', severity: 10 };
+
+const option = (peak: number | null, worst: Condition | null = null, hour = 0) => ({
+  departure: new Date(hour * 3_600_000),
+  peak,
+  worst,
+});
+const options = (...peaks: (number | null)[]) => peaks.map((peak, hour) => option(peak, null, hour));
 
 describe('departureAdvice', () => {
   it('suggests the earliest departure that is about as dry as the driest', () => {
@@ -29,5 +38,23 @@ describe('departureAdvice', () => {
   it('gives no advice without a forecast for the searched departure', () => {
     expect(departureAdvice(options(null, 10), 20)).toBeNull();
     expect(departureAdvice([], 20)).toBeNull();
+  });
+
+  it('prefers milder weather even at a higher chance', () => {
+    const outlook = [option(50, THUNDERSTORM), option(65, DRIZZLE, 1)];
+
+    expect(departureAdvice(outlook, 20)).toMatchObject({ better: outlook[1], milder: true });
+  });
+
+  it('never suggests a drier departure with more serious weather', () => {
+    const outlook = [option(80, DRIZZLE), option(40, HEAVY_RAIN, 1)];
+
+    expect(departureAdvice(outlook, 20)?.better).toBeNull();
+  });
+
+  it('uses chance to choose between equally serious departures', () => {
+    const outlook = [option(90, HEAVY_RAIN), option(50, HEAVY_RAIN, 1)];
+
+    expect(departureAdvice(outlook, 20)).toMatchObject({ better: outlook[1], milder: false });
   });
 });

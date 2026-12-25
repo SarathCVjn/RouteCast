@@ -6,7 +6,7 @@ import { rainColor } from '../models/rain-scale';
 import { WeatherSegment } from '../models/route.model';
 import { RouteSlice } from '../utils/route-timeline';
 import { DepartureOption } from '../utils/departure-outlook';
-import { conditionFor } from '../utils/precipitation';
+import { conditionFor, worstLikely } from '../utils/precipitation';
 
 /** Days of hourly data requested. One more than the date picker offers, as a time zone margin. */
 const FORECAST_DAYS = 8;
@@ -64,7 +64,12 @@ export class WeatherService {
           // The hourly data is already here, so later departures cost no extra requests
           outlook: Array.from({ length: OUTLOOK_HOURS + 1 }, (_, hour) => {
             const start = departure.getTime() + hour * HOUR_MS;
-            return { departure: new Date(start), peak: this.peakRain(forecastsFor(start)) };
+            const results = forecastsFor(start);
+            return {
+              departure: new Date(start),
+              peak: this.peakRain(results),
+              worst: worstLikely(results),
+            };
           }),
         };
       }),

@@ -30,3 +30,21 @@ export function conditionFor(code: number | null, probability: number | null): C
   const [, label, severity] = match;
   return severity >= ALWAYS_SHOW || probability > DRY_LIMIT ? { label, severity } : null;
 }
+
+/** Groups severities by what they mean for a drive: 0 none, 1 light, 2 moderate, 3 heavy, 4 dangerous. */
+export function hazardLevel(condition: Condition | null): number {
+  if (!condition) return 0;
+  if (condition.severity >= 8) return 4;
+  if (condition.severity >= ALWAYS_SHOW) return 3;
+  return condition.severity >= 3 ? 2 : 1;
+}
+
+/** The most serious condition among points where it is likely enough to plan around. */
+export function worstLikely(
+  points: { code: number | null; rain: number | null }[],
+): Condition | null {
+  return points.reduce<Condition | null>((worst, { code, rain }) => {
+    const condition = rain !== null && rain > DRY_LIMIT ? conditionFor(code, rain) : null;
+    return condition && condition.severity > (worst?.severity ?? 0) ? condition : worst;
+  }, null);
+}
