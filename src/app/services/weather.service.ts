@@ -6,6 +6,7 @@ import { rainColor } from '../models/rain-scale';
 import { WeatherSegment } from '../models/route.model';
 import { RouteSlice } from '../utils/route-timeline';
 import { DepartureOption } from '../utils/departure-outlook';
+import { conditionFor } from '../utils/precipitation';
 
 /** Days of hourly data requested. One more than the date picker offers, as a time zone margin. */
 const FORECAST_DAYS = 8;
@@ -23,6 +24,8 @@ interface OpenMeteoLocation {
   hourly: {
     time: number[]; // Unix seconds
     precipitation_probability: (number | null)[];
+    precipitation: (number | null)[]; // mm
+    weather_code: (number | null)[];
     temperature_2m: (number | null)[];
   };
 }
@@ -30,10 +33,12 @@ interface OpenMeteoLocation {
 interface Forecast {
   rain: number | null;
   temp: number | null;
+  amount: number | null;
+  code: number | null;
   failed?: boolean;
 }
 
-const NO_FORECAST: Forecast = { rain: null, temp: null };
+const NO_FORECAST: Forecast = { rain: null, temp: null, amount: null, code: null };
 
 @Injectable({ providedIn: 'root' })
 export class WeatherService {
@@ -45,7 +50,7 @@ export class WeatherService {
 
     const lats = slices.map((s) => s.midpoint[1].toFixed(4)).join(',');
     const lons = slices.map((s) => s.midpoint[0].toFixed(4)).join(',');
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&hourly=precipitation_probability,temperature_2m&timeformat=unixtime&forecast_days=${FORECAST_DAYS}`;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&hourly=precipitation_probability,precipitation,weather_code,temperature_2m&timeformat=unixtime&forecast_days=${FORECAST_DAYS}`;
 
     // A single location comes back as an object, several as an array
     return this.http.get<OpenMeteoLocation | OpenMeteoLocation[]>(url).pipe(
@@ -77,6 +82,8 @@ export class WeatherService {
       startSec: slice.startSec,
       rainProbability: results[i].rain,
       temperature: results[i].temp,
+      precipitation: results[i].amount,
+      condition: conditionFor(results[i].code, results[i].rain),
       failed: results[i].failed ?? false,
       color: rainColor(results[i].rain),
     }));
@@ -88,22 +95,23 @@ export class WeatherService {
   }
 
   private forecastAt({ hourly }: OpenMeteoLocation, targetMs: number): Forecast {
-    let closestIndex = 0;
-    let minDiff = Infinity;
-    hourly.time.forEach((t, i) => {
-      const diff = Math.abs(t * 1000 - targetMs);
-      if (diff < minDiff) {
-        minDiff = diff;
-        closestIndex = i;
-      }
-    });
-
+    // Rain values describe the hour *before* their timestamp, so take the first one not yet passed
+    const covering = hourly.time.findIndex((t) => t * 1000 >= targetMs);
     // Outside the forecast range: don't substitute the first or last hour
-    if (minDiff > 60 * 60 * 1000) return NO_FORECAST;
+    if (covering === -1 || hourly.time[covering] * 1000 - targetMs >= HOUR_MS) return NO_FORECAST;
+
+    // Temperature is an instant reading, so the nearest timestamp is the right one
+    const previous = hourly.time[covering - 1];
+    const nearest =
+      previous !== undefined && targetMs - previous * 1000 < hourly.time[covering] * 1000 - targetMs
+        ? covering - 1
+        : covering;
 
     return {
-      rain: hourly.precipitation_probability[closestIndex] ?? null,
-      temp: hourly.temperature_2m[closestIndex] ?? null,
+      rain: hourly.precipitation_probability[covering] ?? null,
+      amount: hourly.precipitation[covering] ?? null,
+      code: hourly.weather_code[covering] ?? null,
+      temp: hourly.temperature_2m[nearest] ?? null,
     };
   }
 }
